@@ -6,6 +6,7 @@
 
   <p>
     <a href="https://github.com/matthewbaileyus/Aegis/releases/latest"><img src="https://img.shields.io/github/v/release/matthewbaileyus/Aegis?style=flat-square&color=38bdf8&label=Release" alt="Latest Release" /></a>
+    <a href="https://github.com/matthewbaileyus/Aegis/releases"><img src="https://img.shields.io/github/downloads/matthewbaileyus/Aegis/total?style=flat-square&color=a855f7&label=Downloads" alt="Total Downloads" /></a>
     <a href="https://github.com/matthewbaileyus/Aegis/releases/latest"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-1e293b?style=flat-square" alt="Platforms" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="MIT License" /></a>
     <a href="https://github.com/matthewbaileyus/Aegis/stargazers"><img src="https://img.shields.io/github/stars/matthewbaileyus/Aegis?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>

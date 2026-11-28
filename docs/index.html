@@ -695,17 +695,29 @@
       }
     })();
 
-    // 2. Auto-fetch latest GitHub Release assets so links stay up-to-date
+    // 2. Auto-fetch GitHub Releases so links & total download count stay up-to-date
     (async function syncLatestRelease() {
       try {
-        const res = await fetch('https://api.github.com/repos/matthewbaileyus/Aegis/releases/latest');
+        const res = await fetch('https://api.github.com/repos/matthewbaileyus/Aegis/releases');
         if (!res.ok) return;
-        const rel = await res.json();
-        if (!rel.tag_name || !Array.isArray(rel.assets)) return;
+        const releases = await res.json();
+        if (!Array.isArray(releases) || releases.length === 0) return;
 
+        const totalDownloads = releases.reduce((sum, r) => {
+          const assets = Array.isArray(r.assets) ? r.assets : [];
+          return sum + assets.reduce((aSum, a) => aSum + (a.download_count || 0), 0);
+        }, 0);
+
+        const rel = releases.find((r) => !r.draft && !r.prerelease) || releases[0];
+        if (!rel || !rel.tag_name) return;
+
+        const dlText = totalDownloads > 0
+          ? ` • ${totalDownloads.toLocaleString()} ${totalDownloads === 1 ? 'download' : 'downloads'}`
+          : '';
         document.getElementById('version-badge').textContent =
-          `${rel.tag_name} • Free & Open Source (BYOK)`;
+          `${rel.tag_name} • Free & Open Source${dlText}`;
 
+        if (!Array.isArray(rel.assets)) return;
         const findAsset = (suffix) => rel.assets.find((a) => a.name.endsWith(suffix));
         const exe = findAsset('-setup.exe');
         const msi = findAsset('.msi');
