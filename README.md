@@ -5,15 +5,34 @@
   <p><strong>A floating 3D desktop AI assistant with live voice, screen vision, desktop control, and multi-model switching — built with Tauri v2, Rust, React, and WebGL 2.</strong></p>
 
   <p>
-    <a href="../../releases"><strong>Download Latest Installers (Windows &amp; macOS)</strong></a>
+    <a href="https://github.com/matthewbaileyus/Aegis/releases/latest"><img src="https://img.shields.io/github/v/release/matthewbaileyus/Aegis?style=flat-square&color=38bdf8&label=Release" alt="Latest Release" /></a>
+    <a href="https://github.com/matthewbaileyus/Aegis/releases/latest"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-1e293b?style=flat-square" alt="Platforms" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="MIT License" /></a>
+    <a href="https://github.com/matthewbaileyus/Aegis/stargazers"><img src="https://img.shields.io/github/stars/matthewbaileyus/Aegis?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+  </p>
+
+  <p>
+    <a href="https://matthewbaileyus.github.io/Aegis/"><strong>Website &amp; Downloads</strong></a>
     &nbsp;•&nbsp;
-    <a href="#download--installation">Install Guide</a>
+    <a href="#quick-download-v013">Direct Installers</a>
     &nbsp;•&nbsp;
     <a href="#api-key-setup-free--paid">API Key Setup</a>
     &nbsp;•&nbsp;
     <a href="#how-to-use-aegis">How to Use</a>
   </p>
 </div>
+
+---
+
+## Quick Download (v0.1.3)
+
+| Platform | Recommended Installer | Alternative |
+| --- | --- | --- |
+| **Windows 10 / 11 (64-bit)** | [**Download `Aegis_0.1.3_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64-setup.exe) | [`Aegis_0.1.3_x64_en-US.msi`](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64_en-US.msi) |
+| **macOS Apple Silicon (M1 / M2 / M3 / M4)** | [**Download `Aegis_0.1.3_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_aarch64.dmg) | — |
+| **macOS Intel (x64)** | [**Download `Aegis_0.1.3_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64.dmg) | — |
+
+> All installers are also archived on the [**GitHub Releases**](https://github.com/matthewbaileyus/Aegis/releases) page. See [Download & Installation](#download--installation) below for first-launch notes.
 
 ---
 
@@ -53,10 +72,10 @@
 
 ## Download & Installation
 
-Go to the [**Releases**](../../releases) page to download the installer for your operating system.
+Download directly from the table above or visit the [**Releases**](https://github.com/matthewbaileyus/Aegis/releases) page.
 
 ### Windows (Windows 10 / 11 — 64-bit)
-1. Download **`Aegis_0.1.3_x64-setup.exe`** *(recommended)* or **`Aegis_0.1.3_x64_en-US.msi`** from [**Releases**](../../releases).
+1. Download [**`Aegis_0.1.3_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64-setup.exe) *(recommended)* or [**`Aegis_0.1.3_x64_en-US.msi`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64_en-US.msi).
 2. Double-click the installer to run it.
    - *If Windows SmartScreen appears:* Click **More info → Run anyway** (standard for newly published unsigned open-source builds).
 3. Follow the quick setup wizard.
@@ -64,9 +83,9 @@ Go to the [**Releases**](../../releases) page to download the installer for your
 5. When prompted, allow **Microphone** access.
 
 ### macOS (macOS 11 Big Sur or newer)
-1. Download the matching `.dmg` from [**Releases**](../../releases):
-   - **Apple Silicon Macs (M1 / M2 / M3 / M4):** `Aegis_0.1.3_aarch64.dmg`
-   - **Intel Macs:** `Aegis_0.1.3_x64.dmg`
+1. Download the matching `.dmg`:
+   - **Apple Silicon Macs (M1 / M2 / M3 / M4):** [**`Aegis_0.1.3_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_aarch64.dmg)
+   - **Intel Macs:** [**`Aegis_0.1.3_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64.dmg)
    - *(Tip: Click the Apple menu `` → **About This Mac** to check whether you have Apple Silicon or Intel.)*
 2. Double-click the downloaded `.dmg` file and drag **Aegis** into your **Applications** folder.
 3. **First launch (unsigned build):**
@@ -161,3 +180,9 @@ npm run tauri build   # Build native installer (.exe/.msi on Windows, .dmg on ma
 - **Bring Your Own Key:** Aegis connects directly from your machine to Google, OpenAI, or Anthropic—there is no middleman server.
 - **OS Keychain Storage:** API keys are encrypted via Windows Credential Manager / macOS Keychain.
 - **Screen Vision Starts OFF:** Screen capture and desktop control are disabled on every launch until you explicitly click the green Screen Vision moon.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
