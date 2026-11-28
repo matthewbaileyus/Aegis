@@ -19,7 +19,7 @@
 
 ## What Is Aegis?
 
-**Aegis** is a lightweight, always-on-top AI companion that floats transparently on your desktop as an interactive **3D WebGL 2 Dust Orb** surrounded by **5 orbiting control moons**. Talk to it naturally hands-free, let it see your screen when you want help, ask it to open/organize apps or control media, upload files, or connect your own MCP tools—and switch between **Google Gemini**, **Anthropic Claude**, and **OpenAI ChatGPT** with a single double-click.
+**Aegis** is a lightweight, reactive, always-on-top AI companion that floats transparently on your desktop as an interactive **3D WebGL 2 Dust Orb** surrounded by **5 orbiting control moons**. Talk to it naturally hands-free, let it see your screen when you want help, ask it to open/organize apps or control media, upload files, or connect your own MCP tools—and switch between **Google Gemini**, **Anthropic Claude**, and **OpenAI ChatGPT**.
 
 ---
 
@@ -33,8 +33,8 @@
   - Real-time voice-reactive particle waves, glowing internal veins, and automatic 2D fallback if WebGL 2 is unavailable.
 - **5 Orbiting Control Moons**
   - **Mic (Red when muted):** Mute/unmute hands-free voice listening at any time.
-  - **Screen Vision + Desktop Control (Green when active):** 1-click toggle that lets Aegis visually inspect your monitor and interact with your desktop (click, type, scroll, safe hotkeys). Starts **OFF** on every launch for privacy.
-  - **Upload Files (`+`):** Attach images, code, or documents to your live conversation; Aegis also delivers screenshots and generated files on orbiting attachment moons.
+  - **Screen Vision + Desktop Control (Green when active):** 1-click toggle that lets Aegis visually inspect your monitor and interact with your desktop (click, type, scroll, open and close apps). Starts **OFF** on every launch for privacy.
+  - **Upload Files (`+`):** Attach images, code, or documents to your live conversation; Aegis can also take screenshots and attach it a a newly generated "moon" for quick one-click access.
   - **Plug-ins & Universal MCP:** Toggle built-in tools (Google Search, App & Window Control, Clipboard, Read-Only Local Filesystem, GitHub, Figma, Higgsfield AI, Vercel, Linear) or connect any **Streamable HTTP / stdio MCP server**.
   - **Command Dashboard:** View live connection status & latency, read/copy the **Live Conversation Transcript**, configure voices, manage encrypted API keys, and customize hotkeys.
 - **Smart Video & Speaker Audio Handling**
@@ -45,7 +45,7 @@
 - **Persistent Personal Memory**
   - Tell Aegis to remember preferences or facts across restarts (*"Remember I prefer short answers"*), list them, or forget them anytime.
 - **Ghost Mode & System Tray**
-  - Press **`Ctrl + Shift + G`** (Windows) or **`Cmd + Shift + G`** (macOS) to snap Aegis transparently to the edge of your screen in click-through **Ghost Mode** so it never gets in your way.
+  - Press **`Ctrl + Shift + G`** (Windows) or **`Cmd + Shift + G`** (macOS) to snap Aegis transparently to the edge of your screen in click-through **Ghost Mode** so it never gets in your way. Can change the hot key for Ghost Mode in the Aegis dashboard window.
 - **Local OS-Encrypted API Keys**
   - Your API keys are never stored in plain text and never sent anywhere except directly to the official AI provider you choose—encrypted via **Windows Credential Manager** or **macOS Keychain**.
 
