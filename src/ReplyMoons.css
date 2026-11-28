@@ -1,0 +1,90 @@
+.reply-anchor {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  z-index: 19; pointer-events: none; transform-origin: 0 0;
+}
+.reply-track {
+  position: absolute; width: 22px; height: 22px; margin: -11px;
+  transform: translate(var(--x), var(--y)); pointer-events: none;
+  animation: reply-sprout 220ms cubic-bezier(.18,.78,.24,1) both;
+}
+@keyframes reply-sprout {
+  from { opacity: 0; transform: translate(0,0) scale(.18); }
+  to { opacity: 1; transform: translate(var(--x),var(--y)) scale(1); }
+}
+.reply-track svg { transform: rotate(var(--upright,0rad)); }
+.reply-page {
+  position: absolute; left: -3px; top: -41px; margin: -11px;
+  width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  border: 1px solid #a4a2ba; color: white; background: #252639;
+  pointer-events: auto; cursor: pointer; font: 9px system-ui;
+  transform: rotate(var(--upright,0rad));
+}
+.reply-moon {
+  position: absolute; inset: 0; padding: 0; display: grid; place-items: center;
+  pointer-events: auto; cursor: pointer; border-radius: 42% 58% 53% 47%;
+  color: white; border: 1px solid var(--moon-color);
+  background: radial-gradient(circle at 32% 24%, white -30%, var(--moon-color) 7%, #15142c 72%);
+  box-shadow: 0 0 7px var(--moon-color);
+}
+.reply-moon::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  border: 1px solid var(--moon-color); background: inherit; z-index: -1;
+}
+.reply-moon { isolation: isolate; }
+.reply-moon::before, .reply-moon svg { animation: reply-vibrate 1.25s linear infinite; }
+.reply-moon:hover::before, .reply-moon:hover svg,
+.reply-moon:focus-visible::before, .reply-moon:focus-visible svg { animation-play-state: paused; }
+@keyframes reply-vibrate {
+  0%, 20%, 100% { translate: 0 0; }
+  4%, 12% { translate: 1px -.6px; }
+  8%, 16% { translate: -1px .6px; }
+}
+.reply-moon::after {
+  content: ""; position: absolute; inset: -2px; border: 1px solid var(--moon-color);
+  border-radius: 50%; pointer-events: none; animation: reply-ripple 1.8s ease-out infinite;
+}
+@keyframes reply-ripple { from { opacity: .8; transform: scale(.92); } to { opacity: 0; transform: scale(1.52); } }
+.burst .reply-moon { opacity: 0; pointer-events: none; }
+.reply-grain { position: absolute; left: 50%; top: 50%; height: 2px; animation: reply-pop .32s ease-out both; }
+@keyframes reply-pop { from { transform: scale(1.3); } to { opacity: 0; transform: translate(var(--dx),var(--dy)) scale(.4); } }
+.reply-starburst {
+  position: absolute; inset: 0; pointer-events: none; overflow: visible;
+}
+.reply-starburst-ring {
+  position: absolute; left: 50%; top: 50%; width: 22px; height: 22px;
+  margin-left: -11px; margin-top: -11px; border-radius: 50%;
+  border: 1.5px solid var(--moon-color);
+  box-shadow: 0 0 8px var(--moon-color), inset 0 0 5px #ffffff;
+  animation: replyStarRing 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.reply-starburst-ray {
+  position: absolute; left: 50%; top: 50%; width: 2px; height: 9px;
+  margin-left: -1px; margin-top: -4.5px; border-radius: 999px;
+  background: linear-gradient(to top, transparent, var(--moon-color) 55%, #ffffff 100%);
+  box-shadow: 0 0 5px var(--moon-color);
+  transform-origin: center center;
+  animation: replyStarRay 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes replyStarRing {
+  0% { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(2.35); opacity: 0; }
+}
+@keyframes replyStarRay {
+  0% { transform: rotate(var(--ray-angle)) translateY(-9px) scaleY(0.5); opacity: 1; }
+  50% { opacity: 1; }
+  100% { transform: rotate(var(--ray-angle)) translateY(-25px) scaleY(1.2); opacity: 0; }
+}
+.reply-preview, .reply-error { position: absolute; z-index: 32; background: #121725; color: #edf2ff; }
+.reply-preview { inset: 12px; border-radius: 14px; border: 1px solid #77738b; padding: 12px; display: flex;
+  flex-direction: column; gap: 8px; font: 13px 'Segoe UI',sans-serif; overflow: auto; user-select: text; }
+.reply-preview header { display: flex; align-items: center; gap: 6px; justify-content: space-between; overflow-wrap: anywhere; }
+.reply-preview img,.reply-preview video { object-fit: contain; min-height: 0; flex: 1; }
+.reply-preview audio { width: 100%; }
+.reply-preview pre { white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
+.reply-preview a { color: #a5eaff; margin-top: auto; }
+.reply-error { bottom: 10px; left: 10px; right: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .reply-track, .reply-moon::before, .reply-moon svg { animation: none; }
+  .reply-moon::after, .reply-grain, .reply-starburst-ring, .reply-starburst-ray { display: none; }
+}
+

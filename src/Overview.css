@@ -1,0 +1,26 @@
+.session-nav { display:flex; gap:4px; padding:6px 16px; border-bottom:1px solid #303b50; }
+.session-nav button,.session-card button { color:#d9e6f7; font:inherit; background:#1b2739; border:1px solid #40516b; border-radius:6px; cursor:pointer; padding:5px 11px; }
+.session-nav button { border-color:transparent; background:transparent; font-weight:600; }
+.session-nav button[aria-pressed=true] { background:#243249; border-color:#445a78; color:#fff; }
+.session-overview { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:12px; font:14px/1.45 "Segoe UI",sans-serif; }
+.session-card { min-width:0; background:#101929; border:1px solid #2c394e; border-radius:12px; padding:14px 16px; }
+.session-card h2 { margin:0 0 8px; font-size:15px; }
+.session-card h3,.session-card dt,.session-card p,.session-card small { font-size:12px; font-weight:400; color:#b7c4d6; }
+.session-card h3,.session-card p { margin:4px 0; }
+.session-card dl { margin:0; }
+.session-card dd { margin:0 0 6px; overflow-wrap:anywhere; font-weight:600; }
+.session-live,.session-files { grid-column:1/-1; }
+.session-live { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:8px; }
+.session-live dl { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px 22px; }
+.session-status { color:#a4e8d4; font-size:20px; }
+.session-card meter { width:100%; height:15px; }
+.session-card ol { list-style:none; margin:0; padding:0; }
+.session-card li { display:flex; gap:9px; padding:4px 0; overflow-wrap:anywhere; }
+.session-card time,.session-file small { color:#a6b6cc; font-size:12px; white-space:nowrap; }
+.session-files header,.session-file { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.session-file { padding:7px 0; border-top:1px solid #2b3648; }
+.session-file div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.session-file small { display:block; text-transform:capitalize; }
+.session-overview .reply-preview { inset:12% 12%; box-shadow:0 6px 36px #000b; }
+@media(max-width:540px){.session-overview,.session-settings {grid-template-columns:minmax(0,1fr)!important;} .session-card{padding:12px;} }
+

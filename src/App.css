@@ -1,0 +1,87 @@
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+}
+
+@keyframes visionPulse {
+  0%, 100% {
+    box-shadow: 0 0 10px #22c55e, 0 0 22px rgba(34, 197, 94, 0.85), 0 0 34px rgba(34, 197, 94, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 16px #4ade80, 0 0 32px rgba(74, 222, 128, 1), 0 0 48px rgba(34, 197, 94, 0.65);
+  }
+}
+
+.moon-starburst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.moon-starburst-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  margin-top: -18px;
+  border-radius: 50%;
+  border: 2px solid var(--burst-bright, #4ade80);
+  box-shadow: 0 0 12px var(--burst-glow, #22c55e), inset 0 0 8px var(--burst-bright, #86efac);
+  animation: moonBurstRing 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.moon-starburst-ray {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.5px;
+  height: 14px;
+  margin-left: -1.25px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: linear-gradient(to top, transparent, var(--burst-bright, #4ade80) 55%, #ffffff 100%);
+  box-shadow: 0 0 6px var(--burst-glow, #22c55e);
+  transform-origin: center center;
+  animation: moonBurstRay 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes moonBurstRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes moonBurstRay {
+  0% {
+    transform: rotate(var(--ray-angle)) translateY(-14px) scaleY(0.5);
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--ray-angle)) translateY(-38px) scaleY(1.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moon-starburst-ring,
+  .moon-starburst-ray {
+    animation: none;
+    opacity: 0;
+  }
+}

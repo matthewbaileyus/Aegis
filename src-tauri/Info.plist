@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Aegis uses your microphone for live voice conversations with Gemini, OpenAI, and Claude.</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>Aegis uses Screen Recording when you enable Screen Vision so it can see your screen and help you.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Aegis uses Automation to launch and organize your macOS apps and windows when you ask.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Aegis may connect to local MCP servers you configure on your Mac.</string>
+</dict>
+</plist>

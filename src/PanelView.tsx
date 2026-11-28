@@ -1,0 +1,998 @@
+import { useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+import { emit, listen } from "@tauri-apps/api/event";
+import { SessionOverview, TranscriptView } from "./Overview";
+import type { McpToolInfo, UploadAttachment } from "./geminiLive";
+import { getCachedSecret, hydrateSecrets, saveSecret } from "./secrets";
+import { isSystemAecEnabled, setSystemAecEnabled } from "./aecMic";
+import { isAutoPauseMediaEnabled, setAutoPauseMediaEnabled } from "./mediaDuck";
+
+export const THEMES = [
+  { id: "gemini", name: "Google Gemini", subtitle: "Gemini Live Voice + Chat", colors: ["#38bdf8", "#818cf8", "#c084fc", "#e0f2fe"], accent: "#38bdf8" },
+  { id: "claude", name: "Anthropic Claude", subtitle: "Claude Chat + Code", colors: ["#d97757", "#f59e0b", "#fbbf24", "#fef3c7"], accent: "#f59e0b" },
+  { id: "chatgpt", name: "OpenAI ChatGPT", subtitle: "Realtime Voice + Chat", colors: ["#10a37f", "#14b8a6", "#34d399", "#d1fae5"], accent: "#10a37f" },
+];
+
+const GEMINI_VOICES: [string, string][] = [
+  ["Aoede", "Breezy"], ["Puck", "Upbeat"], ["Charon", "Informative"], ["Kore", "Firm"],
+  ["Fenrir", "Excitable"], ["Zephyr", "Bright"], ["Leda", "Youthful"], ["Orus", "Firm"],
+  ["Achernar", "Soft"], ["Achird", "Friendly"], ["Algenib", "Gravelly"], ["Algieba", "Smooth"],
+  ["Alnilam", "Firm"], ["Autonoe", "Bright"], ["Callirrhoe", "Easy-going"], ["Despina", "Smooth"],
+  ["Enceladus", "Breathy"], ["Erinome", "Clear"], ["Gacrux", "Mature"], ["Iapetus", "Clear"],
+  ["Laomedeia", "Upbeat"], ["Pulcherrima", "Forward"], ["Rasalgethi", "Informative"],
+  ["Sadachbia", "Lively"], ["Sadaltager", "Knowledgeable"], ["Schedar", "Even"],
+  ["Sulafat", "Warm"], ["Umbriel", "Easy-going"], ["Vindemiatrix", "Gentle"], ["Zubenelgenubi", "Casual"],
+];
+
+const OPENAI_VOICES: [string, string][] = [
+  ["marin", "Recommended"], ["cedar", "Recommended"], ["alloy", "Neutral"], ["ash", "Expressive"],
+  ["ballad", "Warm"], ["coral", "Clear"], ["echo", "Smooth"], ["sage", "Calm"],
+  ["shimmer", "Bright"], ["verse", "Dynamic"],
+];
+
+function PluginLogo({ id }: { id: string }) {
+  switch (id) {
+    case "g-search":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z" />
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24z" />
+          <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.63H1.29a12 12 0 0 0 0 10.74l3.99-3.09z" />
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.63l3.99 3.09c.95-2.85 3.6-4.97 6.72-4.97z" />
+        </svg>
+      );
+    case "pc-apps":
+      return (
+        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#00A4EF" d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z" />
+        </svg>
+      );
+    case "github":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#ffffff" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2z" />
+        </svg>
+      );
+    case "figma":
+      return (
+        <svg width="16" height="16" viewBox="0 0 38 57" aria-hidden="true">
+          <path fill="#1ABCFE" d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z" />
+          <path fill="#0ACF83" d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z" />
+          <path fill="#FF7262" d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z" />
+          <path fill="#F24E1E" d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z" />
+          <path fill="#A259FF" d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z" />
+        </svg>
+      );
+    case "higgsfield":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="24" height="24" rx="5" fill="#D4FF00" />
+          <path fill="#09090B" d="M5.5 5h3.2v5.4h6.6V5h3.2v14h-3.2v-5.7H8.7V19H5.5V5z" />
+        </svg>
+      );
+    case "local_fs":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#F59E0B" d="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6z" />
+          <path fill="#FCD34D" d="M2 9h20v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9z" />
+        </svg>
+      );
+    case "vercel":
+      return (
+        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#ffffff" d="M12 3L22 20.5H2L12 3z" />
+        </svg>
+      );
+    case "linear":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill="#5E6AD2" />
+          <path stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" d="M5.2 13.8l5 5M6.3 10.6l7.1 7.1M8.2 8.2l7.6 7.6M11 6.4l6.6 6.6" />
+        </svg>
+      );
+    case "clipboard":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="8" y="2" width="8" height="4" rx="1" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="M9 12h6M9 16h4" />
+        </svg>
+      );
+    case "mcp":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="6" cy="12" r="3" />
+          <circle cx="18" cy="6" r="3" />
+          <circle cx="18" cy="18" r="3" />
+          <path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
+interface McpServerEntry {
+  id: string;
+  name: string;
+  logo: string;
+  transport: "http" | "stdio";
+  url?: string;
+  token?: string;
+  command?: string;
+  args?: string[];
+  builtin?: boolean;
+}
+
+const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
+  { id: "github-mcp", name: "GitHub MCP", logo: "github", transport: "http", url: "https://api.githubcopilot.com/mcp/", token: "", builtin: true },
+  { id: "figma-mcp", name: "Figma MCP", logo: "figma", transport: "http", url: "https://mcp.figma.com/mcp", token: "", builtin: true },
+  { id: "higgsfield-mcp", name: "Higgsfield AI MCP", logo: "higgsfield", transport: "http", url: "https://mcp.higgsfield.ai/mcp", token: "", builtin: true },
+  { id: "linear-mcp", name: "Linear MCP", logo: "linear", transport: "http", url: "https://mcp.linear.app/mcp", token: "", builtin: true },
+  { id: "vercel-mcp", name: "Vercel MCP", logo: "vercel", transport: "http", url: "https://mcp.vercel.com", token: "", builtin: true },
+];
+
+function loadMcpServers(): McpServerEntry[] {
+  try {
+    const raw = localStorage.getItem("aegis_mcp_servers");
+    if (!raw) return DEFAULT_MCP_SERVERS;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      const ids = new Set(parsed.map((s: McpServerEntry) => s.id));
+      const missing = DEFAULT_MCP_SERVERS.filter((d) => !ids.has(d.id));
+      return missing.length > 0 ? [...parsed, ...missing] : parsed;
+    }
+  } catch {}
+  return DEFAULT_MCP_SERVERS;
+}
+
+async function readFileAsAttachment(file: File): Promise<UploadAttachment> {
+  const mimeType = file.type || "application/octet-stream";
+  const isText =
+    mimeType.startsWith("text/") ||
+    /\.(txt|md|json|csv|xml|yaml|yml|ts|tsx|js|jsx|py|rs|html|css|log)$/i.test(file.name);
+  if (isText && file.size <= 200_000) {
+    return { name: file.name, mimeType, text: await file.text() };
+  }
+  const buf = await file.slice(0, 4_000_000).arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return { name: file.name, mimeType, data: btoa(binary) };
+}
+
+export function PanelView({ panel }: { panel: string }) {
+  const [activeTheme, setActiveTheme] = useState<number>(() => Number(localStorage.getItem("aegis_theme") || "0"));
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadNote, setUploadNote] = useState("");
+  const [tab, setTab] = useState<"overview" | "transcript" | "settings">("overview");
+  const [savedMsg, setSavedMsg] = useState("");
+  const [dissolving, setDissolving] = useState(false);
+  const dustCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [hotkey, setHotkey] = useState<string>(() => localStorage.getItem("aegis_hotkey") || "CommandOrControl+Shift+G");
+
+  const [claudeVoices, setClaudeVoices] = useState<[string, string][]>([
+    ["Windows Default", "System TTS"],
+    ["Microsoft Aria", "Natural Female"],
+    ["Microsoft Guy", "Natural Male"],
+    ["Microsoft Jenny", "Warm Female"],
+  ]);
+  const [voicesByModel, setVoicesByModel] = useState<Record<string, string>>({
+    gemini: localStorage.getItem("aegis_voice") || "Aoede",
+    chatgpt: localStorage.getItem("aegis_voice_chatgpt") || "marin",
+    claude: localStorage.getItem("aegis_voice_claude") || "gemini:Charon",
+  });
+
+  const [googleSearchEnabled, setGoogleSearchEnabled] = useState<boolean>(
+    () => localStorage.getItem("aegis_tool_g_search") !== "0"
+  );
+
+  const [plugins, setPlugins] = useState([
+    { id: "pc-apps", name: "Windows App & Window Control", enabled: localStorage.getItem("aegis_tool_pc_apps") !== "0" },
+    { id: "clipboard", name: "Clipboard Superpowers", enabled: localStorage.getItem("aegis_tool_clipboard") !== "0" },
+    { id: "local_fs", name: "Local Filesystem (Read-Only)", enabled: localStorage.getItem("aegis_tool_local_fs") !== "0" },
+    { id: "github", name: "GitHub", enabled: localStorage.getItem("aegis_tool_github") === "1" },
+    { id: "figma", name: "Figma", enabled: localStorage.getItem("aegis_tool_figma") === "1" },
+    { id: "higgsfield", name: "Higgsfield AI", enabled: localStorage.getItem("aegis_tool_higgsfield") === "1" },
+    { id: "vercel", name: "Vercel", enabled: localStorage.getItem("aegis_tool_vercel") === "1" },
+    { id: "linear", name: "Linear", enabled: localStorage.getItem("aegis_tool_linear") === "1" },
+  ]);
+
+  const [mcpServers, setMcpServers] = useState<McpServerEntry[]>(loadMcpServers);
+  const [mcpStatus, setMcpStatus] = useState<Record<string, { state: "idle" | "connecting" | "connected" | "error"; detail?: string }>>({});
+  const [showAddMcp, setShowAddMcp] = useState(false);
+  const [newMcpName, setNewMcpName] = useState("");
+  const [newMcpTransport, setNewMcpTransport] = useState<"http" | "stdio">("http");
+  const [newMcpUrl, setNewMcpUrl] = useState("");
+  const [newMcpCmd, setNewMcpCmd] = useState("");
+  const [newMcpArgs, setNewMcpArgs] = useState("");
+  const [newMcpToken, setNewMcpToken] = useState("");
+
+  useEffect(() => {
+    if (panel !== "plugins") return;
+    invoke<McpToolInfo[]>("mcp_list_tools")
+      .then((tools) => {
+        const counts: Record<string, number> = {};
+        for (const t of tools) counts[t.serverId] = (counts[t.serverId] || 0) + 1;
+        setMcpStatus((prev) => {
+          const next = { ...prev };
+          for (const [id, count] of Object.entries(counts)) {
+            next[id] = { state: "connected", detail: `${count} tool${count === 1 ? "" : "s"}` };
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+  }, [panel]);
+
+  const saveMcpServers = (list: McpServerEntry[]) => {
+    setMcpServers(list);
+    localStorage.setItem("aegis_mcp_servers", JSON.stringify(list));
+  };
+
+  const toggleMcpConnection = async (srv: McpServerEntry) => {
+    const cur = mcpStatus[srv.id];
+    if (cur?.state === "connected") {
+      try {
+        await invoke("mcp_disconnect_server", { serverId: srv.id });
+        setMcpStatus((p) => ({ ...p, [srv.id]: { state: "idle" } }));
+        await emit("mcp-updated", true);
+      } catch (err) {
+        setMcpStatus((p) => ({ ...p, [srv.id]: { state: "error", detail: String(err) } }));
+      }
+      return;
+    }
+    setMcpStatus((p) => ({ ...p, [srv.id]: { state: "connecting", detail: "Connecting..." } }));
+    try {
+      const tools = await invoke<McpToolInfo[]>("mcp_connect_server", {
+        config: {
+          id: srv.id,
+          name: srv.name,
+          transport: srv.transport,
+          url: srv.url || null,
+          token: srv.token || null,
+          command: srv.command || null,
+          args: srv.args || null,
+          env: null,
+        },
+      });
+      setMcpStatus((p) => ({
+        ...p,
+        [srv.id]: { state: "connected", detail: `${tools.length} tool${tools.length === 1 ? "" : "s"}` },
+      }));
+      await emit("mcp-updated", true);
+    } catch (err) {
+      setMcpStatus((p) => ({
+        ...p,
+        [srv.id]: { state: "error", detail: String(err).slice(0, 90) },
+      }));
+    }
+  };
+
+  const [keys, setKeys] = useState({
+    gemini: getCachedSecret("key_gemini"),
+    claude: getCachedSecret("key_claude"),
+    chatgpt: getCachedSecret("key_chatgpt"),
+  });
+  const [autostart, setAutostart] = useState(false);
+  const [systemAec, setSystemAec] = useState<boolean>(() => isSystemAecEnabled());
+  const [autoPauseMedia, setAutoPauseMedia] = useState<boolean>(() => isAutoPauseMediaEnabled());
+
+  useEffect(() => {
+    if (panel !== "dashboard") return;
+    void hydrateSecrets().then(() => {
+      setKeys({
+        gemini: getCachedSecret("key_gemini"),
+        claude: getCachedSecret("key_claude"),
+        chatgpt: getCachedSecret("key_chatgpt"),
+      });
+    });
+    invoke<boolean>("get_autostart_enabled")
+      .then((enabled) => setAutostart(Boolean(enabled)))
+      .catch(() => {});
+  }, [panel]);
+
+  const th = THEMES[activeTheme] || THEMES[0];
+  const currentVoiceList = th.id === "gemini" ? GEMINI_VOICES : th.id === "chatgpt" ? OPENAI_VOICES : [...GEMINI_VOICES, ...OPENAI_VOICES, ...claudeVoices];
+  const activeVoice = voicesByModel[th.id] || currentVoiceList[0]?.[0] || "Aoede";
+
+  useEffect(() => {
+    const loadSys = () => {
+      const list = window.speechSynthesis?.getVoices() || [];
+      if (list.length > 0) setClaudeVoices(list.map((v) => [v.name, v.lang]));
+    };
+    loadSys();
+    if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = loadSys;
+  }, []);
+
+  useEffect(() => {
+    const u1 = listen<number>("theme-changed", (e) => setActiveTheme(e.payload));
+    const u3 = listen<string>("live-debug", (e) => setSavedMsg(e.payload));
+    return () => { u1.then((u) => u()); u3.then((u) => u()); };
+  }, []);
+
+  const selectModel = async (idx: number) => {
+    setActiveTheme(idx);
+    localStorage.setItem("aegis_theme", String(idx));
+    await emit("theme-changed", idx);
+  };
+
+  const dissolveAndClose = () => {
+    if (dissolving) return;
+    setDissolving(true);
+
+    const canvas = dustCanvasRef.current;
+    const surface = canvas?.nextElementSibling;
+    const ctx = canvas?.getContext("2d");
+
+    const close = () => getCurrentWindow().close().catch(() => {
+      if (surface instanceof HTMLElement) surface.style.clipPath = "";
+      setDissolving(false);
+    });
+
+    if (!canvas || !ctx || !(surface instanceof HTMLElement) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void close();
+      return;
+    }
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    ctx.scale(scale, scale);
+
+    const edgeOffset = (y: number) =>
+      0.22 * w * (y / h) + 5 * Math.sin(y / 17) + 3 * Math.sin(y / 7);
+    const span = w * 1.22 + 18;
+    const sweep = 260;
+    const count = Math.min(2600, Math.max(430, Math.round(w * h / 115)));
+
+    const grains = Array.from({ length: count }, () => {
+      const x = Math.random() * w;
+      const y = Math.random() * h;
+      const rim = Math.min(x, y, w - x, h - y) < 5;
+      const spark = Math.random() < (rim ? 0.18 : 0.025);
+      const tinted = rim || spark || Math.random() < 0.23;
+      const palette = tinted ? th.colors : ["#344059", "#506079", "#79859b"];
+
+      return {
+        x, y, spark,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        birth: sweep * (w + 9 + edgeOffset(y) - x) / span,
+        life: 115 + Math.random() * 155,
+        vx: -28 - Math.random() * (spark ? 220 : 150),
+        vy: -110 + Math.random() * 155,
+        size: spark ? 1.5 : 0.6 + Math.random() * 1.35,
+        flash: 0.18 + Math.random() * 0.45,
+      };
+    });
+
+    const start = performance.now();
+    const frame = (now: number) => {
+      const ms = now - start;
+      const front = w + 9 - span * Math.min(1, ms / sweep);
+      const points = ["0px 0px"];
+
+      for (let i = 0; i <= 32; i++) {
+        const y = h * i / 32;
+        points.push((front + edgeOffset(y)).toFixed(1) + "px " + y + "px");
+      }
+      points.push("0px " + h + "px");
+      surface.style.clipPath = ms >= sweep
+        ? "inset(100%)"
+        : "polygon(" + points.join(",") + ")";
+
+      ctx.clearRect(0, 0, w, h);
+
+      for (const g of grains) {
+        const age = ms - g.birth;
+        if (age < 0 || age >= g.life) continue;
+
+        const t = age / 1000;
+        const p = age / g.life;
+        const travel = (1 - Math.exp(-4 * t)) / 4;
+        const x = g.x + g.vx * travel;
+        const y = g.y + g.vy * travel + 250 * t * t;
+
+        ctx.fillStyle = g.color;
+        ctx.globalAlpha = 1 - p * p;
+        ctx.fillRect(x, y, g.size, g.size);
+
+        if (g.spark) {
+          const glint = Math.max(0, 1 - Math.abs(p - g.flash) * 9);
+          if (glint > 0) {
+            ctx.fillStyle = "#f4fbff";
+            ctx.globalAlpha = glint * (1 - p);
+            ctx.fillRect(x - 3 * glint, y, 1 + 6 * glint, 1);
+            ctx.fillRect(x, y - 2 * glint, 1, 1 + 4 * glint);
+          }
+        }
+      }
+
+      ctx.globalAlpha = 1;
+      if (ms < sweep + 270) requestAnimationFrame(frame);
+      else void close();
+    };
+
+    requestAnimationFrame(frame);
+  };
+
+  const saveKeys = async () => {
+    await Promise.all([
+      saveSecret("key_gemini", keys.gemini),
+      saveSecret("key_claude", keys.claude),
+      saveSecret("key_chatgpt", keys.chatgpt),
+    ]);
+    await emit("keys-updated", keys);
+    await emit("voice-changed", { provider: th.id, voice: voicesByModel[th.id] });
+    setSavedMsg("Settings saved & keys encrypted in Windows Credential Manager");
+    setTimeout(() => setSavedMsg(""), 2600);
+  };
+
+  const addFiles = (incoming: File[]) => {
+    if (!incoming.length) return;
+    setSelectedFiles((prev) => {
+      const seen = new Set(prev.map((f) => `${f.name}:${f.size}`));
+      const next = [...prev];
+      for (const f of incoming) {
+        const sig = `${f.name}:${f.size}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          next.push(f);
+        }
+      }
+      return next;
+    });
+  };
+
+  const titles: Record<string, string> = {
+    upload: "Upload Files / Pics / Docs",
+    plugins: "Plug-ins & MCP",
+    dashboard: "Aegis Command Dashboard",
+  };
+
+  return (
+    <div style={{ position: "relative", width: "100vw", height: "100vh", overflow: "hidden", background: "transparent" }}>
+      <canvas
+        ref={dustCanvasRef}
+        style={{
+          position: "fixed", inset: 0, width: "100vw", height: "100vh",
+          pointerEvents: "none", zIndex: 99, display: dissolving ? "block" : "none"
+        }}
+      />
+      <div style={{
+        width: "100vw", height: "100vh", background: "#090d18", color: "#f8fafc",
+        borderRadius: 16, border: `1.5px solid ${th.accent}88`,
+        display: "flex", flexDirection: "column", overflow: "hidden", fontFamily: "Segoe UI, sans-serif",
+        boxSizing: "border-box",
+        pointerEvents: dissolving ? "none" : "auto"
+      }}>
+      <div
+        onMouseDown={(e) => { if (e.button === 0) getCurrentWindow().startDragging().catch(() => {}); }}
+        style={{
+          padding: "12px 16px", background: "#0f172a", borderBottom: "1px solid rgba(255,255,255,0.1)",
+          display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "grab"
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{
+            width: 10, height: 10, borderRadius: "50%",
+            background: th.accent,
+            boxShadow: `0 0 10px ${th.accent}`
+          }} />
+          <strong style={{ fontSize: 13 }}>{titles[panel] || "Panel"}</strong>
+        </div>
+        <button
+          type="button"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={dissolveAndClose}
+          style={{
+            background: "rgba(255,255,255,0.08)", border: "none", color: "#cbd5e1",
+            width: 26, height: 26, borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 700
+          }}
+        >×</button>
+      </div>
+
+      {panel === "dashboard" && <nav className="session-nav" aria-label="Dashboard sections">
+        <button aria-pressed={tab === "overview"} onClick={() => setTab("overview")}>Overview</button>
+        <button aria-pressed={tab === "transcript"} onClick={() => setTab("transcript")}>Transcript</button>
+        <button aria-pressed={tab === "settings"} onClick={() => setTab("settings")}>Settings</button>
+      </nav>}
+      <div style={{ flex: 1, padding: 16, overflowY: "auto", fontSize: 13 }}>
+        {panel === "upload" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+            <label
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                addFiles(Array.from(e.dataTransfer.files || []));
+              }}
+              style={{ padding: selectedFiles.length > 0 ? 12 : 18, borderRadius: 12, border: `1.5px dashed ${th.accent}88`, textAlign: "center", background: "#0b1222", cursor: "pointer", display: "block" }}
+            >
+              <div style={{ fontSize: selectedFiles.length > 0 ? 16 : 22, fontWeight: 700, color: th.accent, lineHeight: 1 }}>+</div>
+              <div style={{ fontWeight: 600, marginTop: 4, fontSize: 12 }}>
+                {selectedFiles.length > 0 ? "Add More Files (Click or Drag & Drop)" : "Click or Drag Files, Pics, or Docs"}
+              </div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>Hold Ctrl/Shift to pick multiple at once</div>
+              <input type="file" multiple style={{ display: "none" }} onChange={(e) => {
+                addFiles(Array.from(e.target.files || []));
+                e.target.value = "";
+              }} />
+            </label>
+
+            {selectedFiles.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 110, overflowY: "auto" }}>
+                <div style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase" }}>Ready to Send ({selectedFiles.length})</div>
+                {selectedFiles.map((f, i) => (
+                  <div key={`${f.name}-${i}`} style={{ padding: "6px 10px", borderRadius: 8, background: "#111a2e", border: "1px solid rgba(255,255,255,0.08)", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                      style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: 14, fontWeight: 700, padding: 0 }}
+                    >×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <input
+              type="text"
+              value={uploadNote}
+              onChange={(e) => setUploadNote(e.target.value)}
+              placeholder={`Optional note for ${th.name}...`}
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: 12 }}
+            />
+
+            <button
+              type="button"
+              disabled={selectedFiles.length === 0}
+              onClick={async () => {
+                if (selectedFiles.length === 0) return;
+                const attachments = await Promise.all(selectedFiles.map(readFileAsAttachment));
+                await emit("files-sent", { attachments, note: uploadNote, model: th.name });
+                dissolveAndClose();
+              }}
+              style={{
+                padding: "10px 14px", borderRadius: 10, border: "none", fontWeight: 700,
+                cursor: selectedFiles.length === 0 ? "not-allowed" : "pointer",
+                background: selectedFiles.length === 0 ? "#1e293b" : th.accent,
+                color: selectedFiles.length === 0 ? "#64748b" : "#04101a",
+                boxShadow: selectedFiles.length === 0 ? "none" : `0 0 14px ${th.accent}66`
+              }}
+            >
+              {selectedFiles.length === 0 ? "Select a File First" : `Send ${selectedFiles.length} File${selectedFiles.length > 1 ? "s" : ""} to ${th.name}`}
+            </button>
+          </div>
+        )}
+
+        {panel === "plugins" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: th.accent }}>
+                Search &amp; Grounding
+              </div>
+              <div style={{ padding: "8px 11px", borderRadius: 10, background: "#111a2e", border: `1px solid ${th.accent}33`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <div style={{ width: 28, height: 28, borderRadius: 7, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <PluginLogo id="g-search" />
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Google Search Grounding</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextEnabled = !googleSearchEnabled;
+                    setGoogleSearchEnabled(nextEnabled);
+                    localStorage.setItem("aegis_tool_g_search", nextEnabled ? "1" : "0");
+                    emit("google-search-changed", nextEnabled).catch(() => {});
+                  }}
+                  style={{
+                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, flexShrink: 0,
+                    background: googleSearchEnabled ? th.accent : "#334155", color: googleSearchEnabled ? "#04101a" : "#cbd5e1"
+                  }}
+                >{googleSearchEnabled ? "ON" : "OFF"}</button>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "#94a3b8" }}>
+                  Developer &amp; Desktop Plug-ins
+                </div>
+                <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
+                  Built-in quick actions — no login needed.
+                </div>
+              </div>
+              {plugins.map((pl) => (
+                <div key={pl.id} style={{ padding: "8px 11px", borderRadius: 10, background: "#111a2e", border: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <PluginLogo id={pl.id} />
+                    </div>
+                    <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pl.name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextEnabled = !pl.enabled;
+                      setPlugins((arr) => arr.map((x) => x.id === pl.id ? { ...x, enabled: nextEnabled } : x));
+                      if (pl.id === "pc-apps") {
+                        localStorage.setItem("aegis_tool_pc_apps", nextEnabled ? "1" : "0");
+                        emit("pc-apps-changed", nextEnabled).catch(() => {});
+                      } else {
+                        localStorage.setItem(`aegis_tool_${pl.id}`, nextEnabled ? "1" : "0");
+                        emit("plugin-changed", { id: pl.id, enabled: nextEnabled, name: pl.name }).catch(() => {});
+                      }
+                    }}
+                    style={{
+                      padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, flexShrink: 0,
+                      background: pl.enabled ? th.accent : "#334155", color: pl.enabled ? "#04101a" : "#cbd5e1"
+                    }}
+                  >{pl.enabled ? "ON" : "OFF"}</button>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "#a78bfa" }}>
+                    Universal MCP Servers
+                  </div>
+                  <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
+                    Deep account integrations — paste a token &amp; Connect to unlock full live tools.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddMcp((v) => !v)}
+                  style={{ padding: "3px 8px", borderRadius: 6, border: "1px solid rgba(167,139,250,0.4)", background: "rgba(167,139,250,0.12)", color: "#ddd6fe", fontSize: 10, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
+                >{showAddMcp ? "Cancel" : "+ Add MCP"}</button>
+              </div>
+
+              {showAddMcp && (
+                <div style={{ padding: 10, borderRadius: 10, background: "#0b1222", border: "1px solid rgba(167,139,250,0.35)", display: "flex", flexDirection: "column", gap: 7 }}>
+                  <input
+                    type="text"
+                    value={newMcpName}
+                    onChange={(e) => setNewMcpName(e.target.value)}
+                    placeholder="Server name (e.g. Notion MCP)"
+                    style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
+                  />
+                  <select
+                    value={newMcpTransport}
+                    onChange={(e) => setNewMcpTransport(e.target.value as "http" | "stdio")}
+                    style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
+                  >
+                    <option value="http">Remote HTTP / HTTPS MCP</option>
+                    <option value="stdio">Local Command (stdio)</option>
+                  </select>
+                  {newMcpTransport === "http" ? (
+                    <>
+                      <input
+                        type="text"
+                        value={newMcpUrl}
+                        onChange={(e) => setNewMcpUrl(e.target.value)}
+                        placeholder="https://mcp.example.com/mcp"
+                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
+                      />
+                      <input
+                        type="password"
+                        value={newMcpToken}
+                        onChange={(e) => setNewMcpToken(e.target.value)}
+                        placeholder="Optional Bearer token"
+                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        value={newMcpCmd}
+                        onChange={(e) => setNewMcpCmd(e.target.value)}
+                        placeholder="Command (e.g. npx)"
+                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
+                      />
+                      <input
+                        type="text"
+                        value={newMcpArgs}
+                        onChange={(e) => setNewMcpArgs(e.target.value)}
+                        placeholder="Args (e.g. -y @modelcontextprotocol/server-everything)"
+                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
+                      />
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newMcpName.trim()) return;
+                      if (newMcpTransport === "http" && !newMcpUrl.trim()) return;
+                      if (newMcpTransport === "stdio" && !newMcpCmd.trim()) return;
+                      const id = newMcpName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36).slice(-3);
+                      const entry: McpServerEntry = {
+                        id,
+                        name: newMcpName.trim(),
+                        logo: "mcp",
+                        transport: newMcpTransport,
+                        url: newMcpTransport === "http" ? newMcpUrl.trim() : undefined,
+                        token: newMcpTransport === "http" ? newMcpToken.trim() : undefined,
+                        command: newMcpTransport === "stdio" ? newMcpCmd.trim() : undefined,
+                        args: newMcpTransport === "stdio" && newMcpArgs.trim() ? newMcpArgs.trim().split(/\s+/) : undefined,
+                      };
+                      saveMcpServers([...mcpServers, entry]);
+                      setNewMcpName(""); setNewMcpUrl(""); setNewMcpCmd(""); setNewMcpArgs(""); setNewMcpToken("");
+                      setShowAddMcp(false);
+                    }}
+                    style={{ padding: "6px 10px", borderRadius: 6, border: "none", background: "#a78bfa", color: "#090d18", fontWeight: 700, fontSize: 11, cursor: "pointer" }}
+                  >Save MCP Server</button>
+                </div>
+              )}
+
+              {mcpServers.map((srv) => {
+                const st = mcpStatus[srv.id] || { state: "idle" };
+                const connected = st.state === "connected";
+                const connecting = st.state === "connecting";
+                return (
+                  <div key={srv.id} style={{ padding: "8px 10px", borderRadius: 10, background: "#111a2e", border: `1px solid ${connected ? "#22c55e66" : "rgba(255,255,255,0.08)"}`, display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                        <div style={{ width: 26, height: 26, borderRadius: 7, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                          <PluginLogo id={srv.logo} />
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{srv.name}</div>
+                          <div style={{ fontSize: 10, color: st.state === "error" ? "#f87171" : connected ? "#4ade80" : "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {st.detail || (srv.transport === "http" ? srv.url : `${srv.command} ${(srv.args || []).join(" ")}`)}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          disabled={connecting}
+                          onClick={() => { void toggleMcpConnection(srv); }}
+                          style={{
+                            padding: "4px 9px", borderRadius: 999, border: "none", cursor: connecting ? "wait" : "pointer", fontSize: 10, fontWeight: 700,
+                            background: connected ? "#22c55e" : "#334155", color: connected ? "#04160b" : "#e2e8f0"
+                          }}
+                        >{connecting ? "..." : connected ? "ON" : "Connect"}</button>
+                        {!srv.builtin && (
+                          <button
+                            type="button"
+                            title="Remove server"
+                            onClick={() => {
+                              if (connected) void invoke("mcp_disconnect_server", { serverId: srv.id }).catch(() => {});
+                              saveMcpServers(mcpServers.filter((x) => x.id !== srv.id));
+                            }}
+                            style={{ padding: "3px 6px", borderRadius: 6, border: "none", background: "rgba(255,255,255,0.06)", color: "#94a3b8", fontSize: 11, cursor: "pointer" }}
+                          >×</button>
+                        )}
+                      </div>
+                    </div>
+                    {srv.transport === "http" && !connected && (
+                      <input
+                        type="password"
+                        value={srv.token || ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          saveMcpServers(mcpServers.map((x) => x.id === srv.id ? { ...x, token: val } : x));
+                        }}
+                        placeholder="Bearer token / PAT (if required)"
+                        style={{ width: "100%", boxSizing: "border-box", padding: "5px 8px", borderRadius: 6, background: "#0b1222", border: "1px solid rgba(255,255,255,0.1)", color: "#e2e8f0", fontSize: 10 }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {panel === "dashboard" && tab === "overview" && <SessionOverview theme={th.name} />}
+        {panel === "dashboard" && tab === "transcript" && <TranscriptView accent={th.accent} />}
+        {panel === "dashboard" && tab === "settings" && (
+          <div className="session-settings" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, color: "#94a3b8", fontWeight: 700 }}>Orb theme</div>
+              {THEMES.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectModel(idx)}
+                  style={{
+                    padding: 11, borderRadius: 12, textAlign: "left", cursor: "pointer",
+                    background: activeTheme === idx ? "#132038" : "#0e1526",
+                    border: `1.5px solid ${activeTheme === idx ? item.accent : "rgba(255,255,255,0.08)"}`,
+                    color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between"
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
+                    <div style={{ fontSize: 11, color: "#94a3b8" }}>{activeTheme === idx ? "Selected theme" : "Choose theme"}</div>
+                  </div>
+                  <span style={{ width: 12, height: 12, borderRadius: "50%", background: item.accent, boxShadow: `0 0 10px ${item.accent}` }} />
+                </button>
+              ))}
+
+              <div style={{ marginTop: 4, padding: 12, borderRadius: 12, background: "#0e1526", border: `1px solid ${th.accent}66` }}>
+                <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.8, color: th.accent, fontWeight: 700, marginBottom: 6 }}>
+                  Assigned Voice — {th.name} ({currentVoiceList.length})
+                </div>
+                <select
+                  value={activeVoice}
+                  onChange={async (e) => {
+                    const nextV = e.target.value;
+                    setVoicesByModel((prev) => ({ ...prev, [th.id]: nextV }));
+                    if (th.id === "gemini") {
+                      localStorage.setItem("aegis_voice", nextV);
+                    } else {
+                      localStorage.setItem("aegis_voice_" + th.id, nextV);
+                    }
+                    await emit("voice-changed", { provider: th.id, voice: nextV });
+                    setSavedMsg(`Assigned ${nextV} to ${th.name}`);
+                    setTimeout(() => setSavedMsg(""), 2200);
+                  }}
+                  style={{ width: "100%", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.2)", color: "#fff", fontSize: 12 }}
+                >
+                  {th.id === "claude" ? (
+                    <>
+                      <optgroup label="Gemini HD Voices (30)">
+                        {GEMINI_VOICES.map(([vName, vDesc]) => (
+                          <option key={`g-${vName}`} value={`gemini:${vName}`}>{vName} — {vDesc} (Gemini HD)</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="OpenAI HD Voices (10)">
+                        {OPENAI_VOICES.map(([vName, vDesc]) => (
+                          <option key={`o-${vName}`} value={`openai:${vName}`}>{vName} — {vDesc} (OpenAI HD)</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Windows Local Voices (Free Offline)">
+                        {claudeVoices.map(([vName, vDesc]) => (
+                          <option key={`w-${vName}`} value={`system:${vName}`}>{vName} — {vDesc}</option>
+                        ))}
+                      </optgroup>
+                    </>
+                  ) : (
+                    currentVoiceList.map(([vName, vDesc]) => (
+                      <option key={vName} value={vName}>{vName} — {vDesc}</option>
+                    ))
+                  )}
+                </select>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (th.id === "gemini") localStorage.setItem("aegis_voice", activeVoice);
+                    else localStorage.setItem("aegis_voice_" + th.id, activeVoice);
+                    await emit("test-voice", { provider: th.id, voice: activeVoice });
+                    setSavedMsg(`Testing ${activeVoice}...`);
+                    setTimeout(() => setSavedMsg(""), 2200);
+                  }}
+                  style={{
+                    marginTop: 8, width: "100%", padding: "7px 10px", borderRadius: 8,
+                    border: `1px solid ${th.accent}88`, background: `${th.accent}1f`,
+                    color: "#e0f2fe", fontSize: 11, fontWeight: 700, cursor: "pointer"
+                  }}
+                >
+                  Test {activeVoice.replace(/^(system|gemini|openai):/, "")} Voice Live
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div>
+                <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, color: "#94a3b8", fontWeight: 700 }}>API Keys &amp; Settings</div>
+                <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>Encrypted via Windows Credential Manager</div>
+              </div>
+              {(["gemini", "claude", "chatgpt"] as const).map((k) => (
+                <div key={k}>
+                  <label style={{ display: "block", fontSize: 11, color: "#cbd5e1", marginBottom: 4, textTransform: "capitalize" }}>{k} API Key</label>
+                  <input
+                    type="password"
+                    value={keys[k]}
+                    onChange={(e) => setKeys({ ...keys, [k]: e.target.value })}
+                    placeholder={`Paste ${k} key...`}
+                    style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: 12 }}
+                  />
+                </div>
+              ))}
+              <div>
+                <label style={{ display: "block", fontSize: 11, color: "#cbd5e1", marginBottom: 4 }}>Solid ↔ Ghost Mode Hotkey</label>
+                <select
+                  value={hotkey}
+                  onChange={async (e) => {
+                    const nextKey = e.target.value;
+                    setHotkey(nextKey);
+                    localStorage.setItem("aegis_hotkey", nextKey);
+                    await emit("hotkey-changed", nextKey);
+                    setSavedMsg("Hotkey updated to " + nextKey.replace("CommandOrControl", "Ctrl"));
+                    setTimeout(() => setSavedMsg(""), 2200);
+                  }}
+                  style={{ width: "100%", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: 12 }}
+                >
+                  <option value="CommandOrControl+Shift+G">Ctrl + Shift + G (Default)</option>
+                  <option value="Alt+Space">Alt + Space</option>
+                  <option value="CommandOrControl+Alt+O">Ctrl + Alt + O</option>
+                  <option value="F9">F9</option>
+                </select>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)" }}>
+                <div>
+                  <div style={{ fontSize: 12, color: "#e2e8f0" }}>Video &amp; Speaker Echo Cancellation</div>
+                  <div style={{ fontSize: 10, color: "#64748b" }}>WASAPI loopback AEC ignores playing videos</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = !systemAec;
+                    setSystemAec(next);
+                    setSystemAecEnabled(next);
+                    await emit("aec-changed", next);
+                    setSavedMsg(next ? "System-Wide Video Echo Cancellation ON" : "System-Wide Video Echo Cancellation OFF");
+                    setTimeout(() => setSavedMsg(""), 2400);
+                  }}
+                  style={{
+                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700,
+                    background: systemAec ? th.accent : "#334155", color: systemAec ? "#04101a" : "#cbd5e1"
+                  }}
+                >{systemAec ? "ON" : "OFF"}</button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)" }}>
+                <div>
+                  <div style={{ fontSize: 12, color: "#e2e8f0" }}>Auto-Pause Video While Talking</div>
+                  <div style={{ fontSize: 10, color: "#64748b" }}>Pauses playing video &amp; resumes after reply</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !autoPauseMedia;
+                    setAutoPauseMedia(next);
+                    setAutoPauseMediaEnabled(next);
+                    setSavedMsg(next ? "Auto-Pause Video ON" : "Auto-Pause Video OFF");
+                    setTimeout(() => setSavedMsg(""), 2200);
+                  }}
+                  style={{
+                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700,
+                    background: autoPauseMedia ? th.accent : "#334155", color: autoPauseMedia ? "#04101a" : "#cbd5e1"
+                  }}
+                >{autoPauseMedia ? "ON" : "OFF"}</button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)" }}>
+                <span style={{ fontSize: 12, color: "#e2e8f0" }}>Launch Aegis on Windows Startup</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = !autostart;
+                    try {
+                      const actual = await invoke<boolean>("set_autostart_enabled", { enabled: next });
+                      setAutostart(Boolean(actual));
+                      setSavedMsg(actual ? "Launch on Windows startup ON" : "Launch on Windows startup OFF");
+                      setTimeout(() => setSavedMsg(""), 2200);
+                    } catch (err) {
+                      setSavedMsg("Autostart error: " + String(err).slice(0, 40));
+                    }
+                  }}
+                  style={{
+                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700,
+                    background: autostart ? th.accent : "#334155", color: autostart ? "#04101a" : "#cbd5e1"
+                  }}
+                >{autostart ? "ON" : "OFF"}</button>
+              </div>
+              <button type="button" onClick={saveKeys} style={{ marginTop: 4, padding: "9px 14px", borderRadius: 10, border: "none", background: th.accent, color: "#04101a", fontWeight: 700, cursor: "pointer" }}>
+                Save Settings
+              </button>
+              {savedMsg && <div style={{ fontSize: 12, color: th.accent }}>{savedMsg}</div>}
+            </div>
+          </div>
+        )}
+      </div>
+      </div>
+    </div>
+  );
+}
