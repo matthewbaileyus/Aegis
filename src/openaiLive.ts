@@ -49,6 +49,8 @@ export class OpenAILiveEngine {
   private connecting = false;
   private speakingFrames = 0;
   private isModelSpeaking = false;
+  private responseAudioDone = false;
+  private silentSpeakingTicks = 0;
   private response = new ReplyTurn();
   private mcpTools: McpToolInfo[] = [];
   private mcpMap = new Map<string, McpToolInfo>();
@@ -400,22 +402,30 @@ export class OpenAILiveEngine {
             overview.addTranscript("user", msg.transcript);
           } else if (msg.type === "response.audio.delta" || msg.type === "output_audio_buffer.started") {
             this.isModelSpeaking = true;
+            this.responseAudioDone = false;
+            this.silentSpeakingTicks = 0;
             onModelSpeakingChange(true);
             this.emitStatus("speaking");
             this.resetSleepTimer();
           } else if (msg.type === "output_audio_buffer.stopped") {
             this.isModelSpeaking = false;
+            this.responseAudioDone = false;
+            this.silentSpeakingTicks = 0;
             onModelSpeakingChange(false);
+            this.cb.onAudioLevel(0);
             this.response.end();
             this.response = new ReplyTurn();
             if (!this.muted) this.emitStatus("listening");
           } else if (msg.type === "response.done") {
-            const wasSpeaking = this.isModelSpeaking;
-            this.isModelSpeaking = false;
-            if (!wasSpeaking) onModelSpeakingChange(false);
-            this.response.end();
-            this.response = new ReplyTurn();
-            if (!this.muted) this.emitStatus("listening");
+            // Generation finished, but WebRTC audio buffer may still be playing for several seconds.
+            // Keep speaking state active until output_audio_buffer.stopped (or real audio silence).
+            this.responseAudioDone = true;
+            if (!this.isModelSpeaking) {
+              onModelSpeakingChange(false);
+              this.response.end();
+              this.response = new ReplyTurn();
+              if (!this.muted) this.emitStatus("listening");
+            }
           } else if (msg.type === "response.function_call_arguments.done") {
             keepMediaPaused();
             const callId = msg.call_id;
@@ -512,6 +522,23 @@ export class OpenAILiveEngine {
       }
       const rms = Math.sqrt(sum / this.analyserData.length);
       this.cb.onAudioLevel(Math.min(1, rms * 5.5));
+      if (this.responseAudioDone) {
+        if (rms < 0.004) {
+          this.silentSpeakingTicks++;
+          if (this.silentSpeakingTicks >= 24) { // ~600ms of real silence after response.done
+            this.isModelSpeaking = false;
+            this.responseAudioDone = false;
+            this.silentSpeakingTicks = 0;
+            onModelSpeakingChange(false);
+            this.cb.onAudioLevel(0);
+            this.response.end();
+            this.response = new ReplyTurn();
+            if (!this.muted) this.emitStatus("listening");
+          }
+        } else {
+          this.silentSpeakingTicks = 0;
+        }
+      }
     }, 25);
   }
 

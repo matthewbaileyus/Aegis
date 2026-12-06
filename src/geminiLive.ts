@@ -178,6 +178,7 @@ export class GeminiLiveEngine {
   private preRoll: string[] = [];
   private speakingFrames = 0;
   private isModelSpeaking = false;
+  private speakingEndTimer: number | null = null;
   private visionEnabled = false;
   private visionInterval: number | null = null;
   private lastFrameSig = "";
@@ -751,6 +752,10 @@ export class GeminiLiveEngine {
     for (let i = 0; i < int16.length; i++) {
       float32[i] = int16[i] / 32768;
     }
+    if (this.speakingEndTimer !== null) {
+      window.clearTimeout(this.speakingEndTimer);
+      this.speakingEndTimer = null;
+    }
     this.isModelSpeaking = true;
     onModelSpeakingChange(true);
     this.emitStatus("speaking");
@@ -779,18 +784,28 @@ export class GeminiLiveEngine {
       reply.audioEnded();
       this.activeSources = this.activeSources.filter((s) => s !== src);
       if (this.activeSources.length === 0) {
-        this.isModelSpeaking = false;
-        onModelSpeakingChange(false);
-        this.stopSpeakingMeter();
-        this.cb.onAudioLevel(0);
-        if (this.session && !this.muted) {
-          this.emitStatus("listening");
-        }
+        if (this.speakingEndTimer !== null) window.clearTimeout(this.speakingEndTimer);
+        // Short grace window so brief network gaps between streamed chunks don't drop the speaking state
+        this.speakingEndTimer = window.setTimeout(() => {
+          this.speakingEndTimer = null;
+          if (this.activeSources.length > 0) return;
+          this.isModelSpeaking = false;
+          onModelSpeakingChange(false);
+          this.stopSpeakingMeter();
+          this.cb.onAudioLevel(0);
+          if (this.session && !this.muted) {
+            this.emitStatus("listening");
+          }
+        }, 360);
       }
     };
   }
 
   private stopPlayback() {
+    if (this.speakingEndTimer !== null) {
+      window.clearTimeout(this.speakingEndTimer);
+      this.speakingEndTimer = null;
+    }
     for (const s of this.activeSources) {
       try { s.stop(); } catch {}
     }

@@ -838,7 +838,11 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       curMuted += (targetMuted - curMuted) * stateSmooth;
 
       // Responsive yet silky voice envelope: catches spoken phrasing cleanly without jitter
-      const rawVoice = st.micMuted ? 0 : Math.min(1, Math.pow(Math.max(0, st.audioLevel), 0.7) * 1.15);
+      // Keep a gentle fluid speaking cadence floor while speaking so brief pauses between words stay alive
+      const speakingFloor = curSpeak * (0.24 + 0.12 * Math.sin(wavePhase * 1.9));
+      const rawVoice = st.micMuted
+        ? 0
+        : Math.max(speakingFloor, Math.min(1, Math.pow(Math.max(0, st.audioLevel), 0.7) * 1.15));
       const voiceRate = rawVoice > curVoice ? 6.2 : 2.3;
       curVoice += (rawVoice - curVoice) * (1 - Math.exp(-dt * voiceRate));
 

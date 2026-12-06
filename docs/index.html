@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Aegis — Floating 3D Desktop AI Assistant</title>
-  <meta name="description" content="A lightweight floating 3D desktop AI orb for Windows and macOS with live voice, screen vision, desktop control, WASAPI echo cancellation, and 1-click switching between Gemini, Claude, and ChatGPT." />
+  <meta name="description" content="A floating 3D desktop AI companion for Windows & macOS with live voice, glowing glass HUD panels, screen vision, echo cancellation, and 1-click switching between Gemini, Claude, and ChatGPT." />
   <meta property="og:title" content="Aegis — Floating 3D Desktop AI Assistant" />
-  <meta property="og:description" content="Talk hands-free, let it see your screen, control apps & windows, and switch between Gemini, Claude, and ChatGPT with a double-click. Free, open-source & BYOK." />
-  <meta property="og:image" content="https://matthewbaileyus.github.io/Aegis/aegis-brand.png" />
+  <meta property="og:description" content="Talk hands-free while videos auto-pause, use glowing glass HUD panels, and switch between Gemini, Claude, and ChatGPT with a double-click. Free, open-source & BYOK." />
+  <meta property="og:image" content="https://matthewbaileyus.github.io/Aegis/screenshots/hud-overview.jpg" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="aegis-brand.png" />
@@ -17,9 +17,9 @@
   <style>
     :root {
       --bg: #07090f;
-      --bg-card: rgba(15, 20, 32, 0.72);
-      --border: rgba(148, 163, 184, 0.14);
-      --border-hover: rgba(148, 163, 184, 0.32);
+      --bg-card: rgba(13, 21, 36, 0.72);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hover: rgba(148, 163, 184, 0.36);
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
@@ -28,7 +28,6 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html { scroll-behavior: smooth; }
 
     body {
@@ -39,15 +38,14 @@
       overflow-x: hidden;
     }
 
-    /* Ambient background aura */
     .bg-aura {
       position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: -1;
       background:
-        radial-gradient(600px circle at 20% 10%, var(--glow), transparent 65%),
-        radial-gradient(500px circle at 80% 20%, rgba(129, 140, 248, 0.12), transparent 65%),
+        radial-gradient(620px circle at 18% 8%, var(--glow), transparent 65%),
+        radial-gradient(520px circle at 82% 20%, rgba(129, 140, 248, 0.12), transparent 65%),
         radial-gradient(700px circle at 50% 85%, rgba(16, 185, 129, 0.06), transparent 70%);
       transition: background 0.6s ease;
     }
@@ -73,23 +71,23 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 68px;
+      height: 66px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
       text-decoration: none;
       color: var(--text);
       font-weight: 800;
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       letter-spacing: 0.08em;
     }
 
     .brand img {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 9px;
       object-fit: cover;
     }
@@ -97,17 +95,16 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 28px;
+      gap: 24px;
     }
 
     .nav-links a {
       color: var(--muted);
       text-decoration: none;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 500;
       transition: color 0.2s;
     }
-
     .nav-links a:hover { color: var(--text); }
 
     .btn {
@@ -130,7 +127,6 @@
       color: #050811;
       box-shadow: 0 8px 28px var(--glow);
     }
-
     .btn-primary:hover {
       transform: translateY(-1px);
       box-shadow: 0 12px 34px var(--glow);
@@ -141,7 +137,6 @@
       color: var(--text);
       border-color: var(--border);
     }
-
     .btn-secondary:hover {
       background: rgba(255, 255, 255, 0.08);
       border-color: var(--border-hover);
@@ -149,17 +144,17 @@
     }
 
     .btn-sm {
-      padding: 8px 16px;
-      font-size: 0.88rem;
+      padding: 8px 15px;
+      font-size: 0.86rem;
       border-radius: 10px;
     }
 
     /* Hero */
     .hero {
-      padding: 72px 0 64px;
+      padding: 64px 0 48px;
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 48px;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 44px;
       align-items: center;
     }
 
@@ -174,7 +169,7 @@
       color: var(--accent);
       background: rgba(56, 189, 248, 0.1);
       border: 1px solid rgba(56, 189, 248, 0.24);
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
 
     .pill-dot {
@@ -186,11 +181,11 @@
     }
 
     h1 {
-      font-size: clamp(2.4rem, 4.8vw, 3.7rem);
+      font-size: clamp(2.3rem, 4.6vw, 3.55rem);
       font-weight: 800;
       line-height: 1.08;
       letter-spacing: -0.03em;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .gradient-text {
@@ -201,57 +196,51 @@
     }
 
     .hero-sub {
-      font-size: 1.1rem;
+      font-size: 1.06rem;
       color: var(--muted);
-      max-width: 560px;
-      margin-bottom: 30px;
+      max-width: 540px;
+      margin-bottom: 26px;
     }
 
     .hero-cta {
       display: flex;
       flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 18px;
+      gap: 12px;
+      margin-bottom: 16px;
     }
 
     .os-hint {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--muted);
     }
-
-    .os-hint a {
-      color: var(--accent);
-      text-decoration: none;
-    }
-
+    .os-hint a { color: var(--accent); text-decoration: none; }
     .os-hint a:hover { text-decoration: underline; }
 
     /* Interactive Orb Stage */
     .orb-stage {
-      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 28px 20px;
-      border-radius: 28px;
-      background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.04), rgba(15, 20, 32, 0.55));
+      padding: 24px 20px;
+      border-radius: 26px;
+      background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.04), rgba(13, 21, 36, 0.58));
       border: 1px solid var(--border);
       user-select: none;
     }
 
     #orbCanvas {
-      width: 300px;
-      height: 300px;
+      width: 280px;
+      height: 280px;
       cursor: pointer;
       display: block;
     }
 
     .model-tabs {
       display: flex;
-      gap: 8px;
-      margin-top: 12px;
-      background: rgba(7, 9, 15, 0.7);
+      gap: 6px;
+      margin-top: 10px;
+      background: rgba(7, 9, 15, 0.72);
       padding: 5px;
       border-radius: 12px;
       border: 1px solid var(--border);
@@ -262,14 +251,13 @@
       background: transparent;
       color: var(--muted);
       font-family: inherit;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
-      padding: 7px 14px;
+      padding: 6px 13px;
       border-radius: 8px;
       cursor: pointer;
       transition: all 0.2s;
     }
-
     .model-tab.active {
       color: #050811;
       background: var(--accent);
@@ -277,97 +265,149 @@
 
     .orb-caption {
       margin-top: 10px;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--muted);
+      text-align: center;
     }
 
     /* Sections */
-    section {
-      padding: 72px 0;
-    }
+    section { padding: 56px 0; }
 
     .section-head {
       text-align: center;
-      max-width: 660px;
-      margin: 0 auto 48px;
+      max-width: 620px;
+      margin: 0 auto 36px;
     }
 
     .section-head h2 {
-      font-size: clamp(1.75rem, 3vw, 2.4rem);
+      font-size: clamp(1.65rem, 2.8vw, 2.25rem);
       font-weight: 800;
       letter-spacing: -0.025em;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .section-head p {
       color: var(--muted);
-      font-size: 1.02rem;
+      font-size: 0.98rem;
     }
 
-    /* Feature Grid */
-    .grid-3 {
+    /* Screenshot Showcase */
+    .showcase-frame {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      background: rgba(7, 13, 25, 0.85);
+      box-shadow: 0 0 36px var(--glow), 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .showcase-main {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+
+    .showcase-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: rgba(7, 13, 25, 0.92);
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    .showcase-bar strong { color: var(--text); }
+    .showcase-bar span { color: var(--muted); font-size: 0.82rem; }
+
+    .thumb-strip {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .thumb-btn {
+      padding: 0;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0b1222;
+      cursor: pointer;
+      transition: border-color 0.18s, transform 0.16s, box-shadow 0.18s;
+      text-align: left;
+    }
+    .thumb-btn:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+    }
+    .thumb-btn.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 16px var(--glow);
+    }
+    .thumb-btn img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-btn span {
+      display: block;
+      padding: 5px 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .thumb-btn.active span { color: var(--text); }
+
+    /* Feature & Download Grids */
+    .grid-3, .download-grid, .steps {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
+      gap: 18px;
     }
 
-    .card {
+    .card, .dl-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 26px;
+      border-radius: 18px;
+      padding: 24px;
       transition: border-color 0.2s, transform 0.2s;
     }
-
     .card:hover {
       border-color: var(--border-hover);
       transform: translateY(-2px);
     }
 
     .card-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       display: grid;
       place-items: center;
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.2);
-      margin-bottom: 16px;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      margin-bottom: 14px;
     }
 
-    .card h3 {
-      font-size: 1.08rem;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-
-    .card p {
-      font-size: 0.92rem;
-      color: var(--muted);
-    }
-
-    /* Download Box */
-    .download-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
+    .card h3, .dl-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 6px; }
+    .card p, .dl-meta { font-size: 0.88rem; color: var(--muted); }
 
     .dl-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 28px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 20px;
+      gap: 18px;
     }
-
     .dl-card.recommended {
-      border-color: rgba(56, 189, 248, 0.45);
-      box-shadow: 0 0 40px rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.48);
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.1);
     }
 
     .dl-badge {
@@ -383,68 +423,40 @@
       margin-bottom: 10px;
     }
 
-    .dl-card h3 {
-      font-size: 1.2rem;
-      margin-bottom: 6px;
-    }
-
-    .dl-meta {
-      font-size: 0.86rem;
-      color: var(--muted);
-    }
-
     .dl-alt {
       display: block;
       text-align: center;
-      margin-top: 10px;
+      margin-top: 9px;
       font-size: 0.82rem;
       color: var(--muted);
       text-decoration: none;
     }
-
     .dl-alt:hover { color: var(--text); text-decoration: underline; }
-
-    /* Steps */
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
 
     .step-num {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--accent);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .note-box {
-      margin-top: 28px;
-      padding: 20px 24px;
-      border-radius: 16px;
-      background: rgba(15, 20, 32, 0.65);
+      margin-top: 22px;
+      padding: 16px 20px;
+      border-radius: 14px;
+      background: rgba(13, 21, 36, 0.65);
       border: 1px solid var(--border);
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       color: var(--muted);
     }
-
     .note-box strong { color: var(--text); }
-
-    code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.86em;
-      background: rgba(255, 255, 255, 0.07);
-      padding: 2px 6px;
-      border-radius: 6px;
-      color: #e2e8f0;
-    }
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 36px 0 48px;
+      padding: 32px 0 44px;
       color: var(--muted);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
 
     .footer-inner {
@@ -452,26 +464,19 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
     }
 
-    .footer-links {
-      display: flex;
-      gap: 22px;
-    }
-
-    .footer-links a {
-      color: var(--muted);
-      text-decoration: none;
-    }
-
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { color: var(--muted); text-decoration: none; }
     .footer-links a:hover { color: var(--text); }
 
     @media (max-width: 900px) {
-      .hero { grid-template-columns: 1fr; text-align: center; padding-top: 44px; }
+      .hero { grid-template-columns: 1fr; text-align: center; padding-top: 38px; }
       .hero-sub { margin-left: auto; margin-right: auto; }
       .hero-cta { justify-content: center; }
       .grid-3, .download-grid, .steps { grid-template-columns: 1fr; }
+      .thumb-strip { grid-template-columns: repeat(4, 1fr); }
       .nav-links a.hide-mobile { display: none; }
     }
   </style>
@@ -486,11 +491,11 @@
         <span>AEGIS</span>
       </a>
       <div class="nav-links">
+        <a class="hide-mobile" href="#demo">Gallery</a>
         <a class="hide-mobile" href="#features">Features</a>
         <a class="hide-mobile" href="#download">Download</a>
-        <a class="hide-mobile" href="#setup">Quick Start</a>
         <a href="https://github.com/matthewbaileyus/Aegis" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-primary btn-sm" href="#download">Get Aegis</a>
+        <a class="btn btn-primary btn-sm" href="#download">Download</a>
       </div>
     </div>
   </nav>
@@ -500,17 +505,17 @@
       <div>
         <div class="pill">
           <span class="pill-dot"></span>
-          <span id="version-badge">v0.1.4 • Free &amp; Open Source (BYOK)</span>
+          <span id="version-badge">v0.1.5 • Free &amp; Open Source</span>
         </div>
         <h1>
           Your floating 3D<br />
           <span class="gradient-text">desktop AI companion.</span>
         </h1>
         <p class="hero-sub">
-          Talk hands-free while videos auto-pause, let Aegis see and control your desktop, connect any MCP server, and switch between <strong>Gemini</strong>, <strong>Claude</strong>, and <strong>ChatGPT</strong> with a double-click.
+          Talk hands-free while videos auto-pause, open glowing glass HUD panels, let Aegis see your screen, and double-click to switch between <strong>Gemini</strong>, <strong>Claude</strong>, and <strong>ChatGPT</strong>.
         </p>
         <div class="hero-cta">
-          <a id="primary-dl" class="btn btn-primary" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64-setup.exe">
+          <a id="primary-dl" class="btn btn-primary" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_x64-setup.exe">
             <span id="primary-dl-label">Download for Windows</span>
           </a>
           <a class="btn btn-secondary" href="https://github.com/matthewbaileyus/Aegis" target="_blank" rel="noopener">
@@ -518,62 +523,96 @@
           </a>
         </div>
         <p class="os-hint">
-          Built with Tauri v2 &amp; Rust • Windows 10/11 &amp; macOS 11+ • <a href="#download">All installers</a>
+          Windows 10/11 &amp; macOS 11+ • Bring Your Own Key • <a href="#download">All installers</a>
         </p>
       </div>
 
       <div class="orb-stage">
-        <canvas id="orbCanvas" width="600" height="600" title="Click or double-click to switch AI model"></canvas>
+        <canvas id="orbCanvas" width="560" height="560" title="Click to switch AI model"></canvas>
         <div class="model-tabs" role="tablist" aria-label="AI Model Themes">
-          <button class="model-tab active" data-model="gemini" role="tab">Gemini Live</button>
+          <button class="model-tab active" data-model="gemini" role="tab">Gemini</button>
           <button class="model-tab" data-model="claude" role="tab">Claude</button>
           <button class="model-tab" data-model="openai" role="tab">ChatGPT</button>
         </div>
-        <p class="orb-caption" id="orb-caption">Click the orb or tabs to preview each model's live theme</p>
+        <p class="orb-caption" id="orb-caption">Click the orb or tabs to preview each model</p>
+      </div>
+    </section>
+
+    <section id="demo">
+      <div class="section-head">
+        <h2>See Aegis in Action</h2>
+        <p>Floating 3D Dust Orb and glowing glass HUD panels running natively on the desktop.</p>
+      </div>
+
+      <div class="showcase-frame">
+        <img id="showcase-img" class="showcase-main" src="screenshots/hud-overview.jpg" alt="Aegis Command HUD Overview" />
+        <div class="showcase-bar">
+          <strong id="showcase-title">Command HUD — Live Overview</strong>
+          <span id="showcase-desc">Real-time connection status, segmented mic meter, and floating Gemini orb.</span>
+        </div>
+      </div>
+
+      <div class="thumb-strip" role="list" aria-label="Aegis screenshots">
+        <button class="thumb-btn active" type="button" data-src="screenshots/hud-overview.jpg" data-title="Command HUD — Live Overview" data-desc="Real-time connection status, segmented mic meter, and floating Gemini orb.">
+          <img src="screenshots/hud-overview.jpg" alt="Overview HUD" /><span>Overview HUD</span>
+        </button>
+        <button class="thumb-btn" type="button" data-src="screenshots/hud-settings.jpg" data-title="Command HUD — Settings &amp; Neural Core" data-desc="Switch models, pick from 40+ voices, manage OS-encrypted keys, and toggle AEC.">
+          <img src="screenshots/hud-settings.jpg" alt="Settings HUD" /><span>Settings HUD</span>
+        </button>
+        <button class="thumb-btn" type="button" data-src="screenshots/hud-upload.jpg" data-title="Data Uplink — Drag &amp; Drop Files" data-desc="Drop images, code, or docs directly into your live voice conversation.">
+          <img src="screenshots/hud-upload.jpg" alt="Data Uplink" /><span>Data Uplink</span>
+        </button>
+        <button class="thumb-btn" type="button" data-src="screenshots/hud-transcript.jpg" data-title="Live Conversation Transcript" data-desc="Follow spoken replies in real time with 1-click copy.">
+          <img src="screenshots/hud-transcript.jpg" alt="Transcript HUD" /><span>Transcript</span>
+        </button>
+        <button class="thumb-btn" type="button" data-src="screenshots/orb-gemini.jpg" data-title="Google Gemini Live Orb" data-desc="Sky-blue &amp; violet dust orb with real-time audio, vision, and Google Search.">
+          <img src="screenshots/orb-gemini.jpg" alt="Gemini Orb" /><span>Gemini Orb</span>
+        </button>
+        <button class="thumb-btn" type="button" data-src="screenshots/orb-claude.jpg" data-title="Anthropic Claude Orb" data-desc="Warm amber &amp; gold orb for Claude chat, code, and tool use.">
+          <img src="screenshots/orb-claude.jpg" alt="Claude Orb" /><span>Claude Orb</span>
+        </button>
+        <button class="thumb-btn" type="button" data-src="screenshots/orb-chatgpt.jpg" data-title="OpenAI ChatGPT Realtime Orb" data-desc="Emerald &amp; mint orb powered by OpenAI Realtime WebRTC voice.">
+          <img src="screenshots/orb-chatgpt.jpg" alt="ChatGPT Orb" /><span>ChatGPT Orb</span>
+        </button>
       </div>
     </section>
 
     <section id="features">
       <div class="section-head">
-        <h2>Everything you want from a desktop AI—without the bloat.</h2>
-        <p>Lightweight native Rust performance with full voice, vision, desktop control, and zero middleman servers.</p>
+        <h2>Built for real desktops.</h2>
+        <p>Lightweight Tauri v2 + Rust performance with zero middleman servers.</p>
       </div>
 
       <div class="grid-3">
         <div class="card">
           <div class="card-icon">✦</div>
-          <h3>3 Switchable AI Models</h3>
-          <p>Double-click the 3D Dust Orb to cycle between <strong>Google Gemini Live</strong>, <strong>Anthropic Claude</strong>, and <strong>OpenAI Realtime</strong>—each with its own voice and glowing particle theme.</p>
+          <h3>3 Switchable Models</h3>
+          <p>Double-click the orb to cycle between <strong>Gemini Live</strong>, <strong>Claude</strong>, and <strong>ChatGPT Realtime</strong>.</p>
         </div>
-
         <div class="card">
           <div class="card-icon">🎙️</div>
           <h3>Echo Cancellation &amp; Auto-Pause</h3>
-          <p>Windows WASAPI loopback AEC cancels YouTube, Netflix, and Spotify speaker audio in real time—and automatically pauses your video while you talk, then resumes after Aegis answers.</p>
+          <p>Windows WASAPI loopback AEC cancels speaker audio and auto-pauses playing videos while you talk.</p>
         </div>
-
         <div class="card">
           <div class="card-icon">🖥️</div>
-          <h3>Screen Vision &amp; Desktop Control</h3>
-          <p>Toggle the green Screen Vision moon so Aegis can see your monitor, open apps and folders, snap or organize windows, and click/type when asked. Always starts <strong>OFF</strong> on launch.</p>
+          <h3>Opt-In Screen Vision</h3>
+          <p>Click the green moon to let Aegis inspect your screen, launch apps, or snap windows. Always starts <strong>OFF</strong>.</p>
         </div>
-
         <div class="card">
           <div class="card-icon">🔌</div>
-          <h3>Universal MCP &amp; Built-in Tools</h3>
-          <p>Use built-in tools (Google Search, Clipboard, Window Control, Read-Only Filesystem, GitHub, Figma, Vercel, Linear) or plug in any custom <strong>HTTP or stdio MCP server</strong>.</p>
+          <h3>Plug-ins &amp; Universal MCP</h3>
+          <p>Use built-in tools or connect any <strong>HTTP or stdio MCP server</strong> right from the Plug-ins HUD.</p>
         </div>
-
         <div class="card">
           <div class="card-icon">👻</div>
-          <h3>Ghost Mode &amp; Orbiting Moons</h3>
-          <p>5 orbiting moons give 1-click access to Mic, Screen Vision, File Uploads, Plug-ins, and the Command Dashboard. Press <code>Ctrl+Shift+G</code> / <code>Cmd+Shift+G</code> for click-through Ghost Mode.</p>
+          <h3>Ghost Mode</h3>
+          <p>Snap Aegis transparently to the edge of your screen in click-through mode with a single hotkey.</p>
         </div>
-
         <div class="card">
           <div class="card-icon">🔒</div>
-          <h3>Private, Local &amp; OS-Encrypted</h3>
-          <p>Bring Your Own Key directly to Google, OpenAI, or Anthropic. API keys are encrypted in <strong>Windows Credential Manager</strong> or <strong>macOS Keychain</strong>—never stored in plain text.</p>
+          <h3>Local Keychain Privacy</h3>
+          <p>Bring Your Own Key—encrypted in Windows Credential Manager or macOS Keychain.</p>
         </div>
       </div>
     </section>
@@ -581,7 +620,7 @@
     <section id="download">
       <div class="section-head">
         <h2>Download Aegis</h2>
-        <p>Pick the installer for your system. Free, open source, and ready in under a minute.</p>
+        <p>Free &amp; open source. Up and running in under a minute.</p>
       </div>
 
       <div class="download-grid">
@@ -589,15 +628,11 @@
           <div>
             <span class="dl-badge">Windows 10 / 11 (64-bit)</span>
             <h3>Windows</h3>
-            <p class="dl-meta">Includes WASAPI system-wide echo cancellation, auto-pause media ducking, and desktop tray integration.</p>
+            <p class="dl-meta">Includes WASAPI echo cancellation, auto-pause video ducking, and tray controls.</p>
           </div>
           <div>
-            <a id="dl-win-exe" class="btn btn-primary" style="width:100%" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64-setup.exe">
-              Download .exe Installer
-            </a>
-            <a id="dl-win-msi" class="dl-alt" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64_en-US.msi">
-              Or download .msi package
-            </a>
+            <a id="dl-win-exe" class="btn btn-primary" style="width:100%" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_x64-setup.exe">Download .exe Installer</a>
+            <a id="dl-win-msi" class="dl-alt" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_x64_en-US.msi">Or download .msi package</a>
           </div>
         </div>
 
@@ -605,12 +640,10 @@
           <div>
             <span class="dl-badge">macOS 11+ • M1 / M2 / M3 / M4</span>
             <h3>macOS Apple Silicon</h3>
-            <p class="dl-meta">Native ARM64 build for modern MacBooks, iMacs, Mac mini, and Mac Studio with Keychain encryption.</p>
+            <p class="dl-meta">Native ARM64 build with macOS Keychain encryption.</p>
           </div>
           <div>
-            <a id="dl-mac-arm" class="btn btn-primary" style="width:100%" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_aarch64.dmg">
-              Download Apple Silicon .dmg
-            </a>
+            <a id="dl-mac-arm" class="btn btn-primary" style="width:100%" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_aarch64.dmg">Download Apple Silicon .dmg</a>
             <span class="dl-alt" style="cursor:default">Drag Aegis to Applications</span>
           </div>
         </div>
@@ -619,45 +652,43 @@
           <div>
             <span class="dl-badge">macOS 11+ • Intel x64</span>
             <h3>macOS Intel</h3>
-            <p class="dl-meta">Universal Intel build for x86_64 Macs with native macOS Keychain storage and menu bar controls.</p>
+            <p class="dl-meta">Native Intel build for x86_64 Macs with Keychain encryption.</p>
           </div>
           <div>
-            <a id="dl-mac-intel" class="btn btn-secondary" style="width:100%" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64.dmg">
-              Download Intel .dmg
-            </a>
+            <a id="dl-mac-intel" class="btn btn-secondary" style="width:100%" href="https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_x64.dmg">Download Intel .dmg</a>
             <span class="dl-alt" style="cursor:default">Drag Aegis to Applications</span>
           </div>
         </div>
       </div>
 
       <div class="note-box">
-        <strong>First-launch note (unsigned open-source build):</strong>
-        On <strong>Windows</strong>, if SmartScreen appears, click <em>More info → Run anyway</em>.
-        On <strong>macOS</strong>, right-click Aegis in Applications and choose <em>Open → Open</em> (or allow it in <em>System Settings → Privacy &amp; Security</em>).
+        <strong>First-launch tip (unsigned open-source build):</strong>
+        On <strong>Windows</strong>, click <em>More info → Run anyway</em> if SmartScreen appears.
+        On <strong>macOS</strong>, right-click Aegis in Applications → <em>Open → Open</em>.
       </div>
     </section>
 
     <section id="setup">
       <div class="section-head">
-        <h2>Up and running in 3 steps</h2>
-        <p>You only need at least one API key (Google Gemini offers a free tier to try Aegis at $0).</p>
+        <h2>3-Step Quick Start</h2>
+        <p>Works with Gemini's free tier if you want to try Aegis at $0.</p>
       </div>
 
       <div class="steps">
         <div class="card">
           <div class="step-num">STEP 01</div>
           <h3>Install &amp; Launch</h3>
-          <p>Run the installer for Windows or macOS, open Aegis, and allow Microphone permission when prompted.</p>
+          <p>Run the installer and allow Microphone access when prompted.</p>
         </div>
         <div class="card">
           <div class="step-num">STEP 02</div>
-          <h3>Add Your API Key</h3>
-          <p>Click the <strong>Dashboard</strong> moon (4-square icon) → <strong>Settings</strong>, paste a Gemini, Claude, or OpenAI key, and save.</p>
+          <h3>Paste Any API Key</h3>
+          <p>Open <strong>Dashboard → Settings</strong>, paste a Gemini, Claude, or OpenAI key, and save.</p>
         </div>
         <div class="card">
           <div class="step-num">STEP 03</div>
           <h3>Just Start Talking</h3>
-          <p>Aegis stays on $0 standby until you speak. Double-click the orb anytime to switch models, or click the green moon for Screen Vision.</p>
+          <p>Aegis stays on $0 standby until you speak. Double-click the orb to switch models anytime.</p>
         </div>
       </div>
     </section>
@@ -669,33 +700,40 @@
       <div class="footer-links">
         <a href="https://github.com/matthewbaileyus/Aegis" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/matthewbaileyus/Aegis/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/matthewbaileyus/Aegis/blob/main/README.md#api-key-setup-free--paid" target="_blank" rel="noopener">API Key Guide</a>
         <a href="https://github.com/matthewbaileyus/Aegis/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
       </div>
     </div>
   </footer>
 
   <script>
-    // 1. OS Detection & Primary Download Button
+    // 1. Interactive Screenshot Gallery
+    document.querySelectorAll('.thumb-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.thumb-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('showcase-img').src = btn.dataset.src;
+        document.getElementById('showcase-title').textContent = btn.dataset.title;
+        document.getElementById('showcase-desc').textContent = btn.dataset.desc;
+      });
+    });
+
+    // 2. OS Detection
     (function detectOS() {
       const ua = navigator.userAgent.toLowerCase();
       const primaryBtn = document.getElementById('primary-dl');
       const primaryLabel = document.getElementById('primary-dl-label');
-      const winCard = document.getElementById('card-win');
-      const macArmCard = document.getElementById('card-mac-arm');
-
       if (ua.includes('mac')) {
         primaryBtn.href = document.getElementById('dl-mac-arm').href;
         primaryLabel.textContent = 'Download for macOS (Apple Silicon)';
-        macArmCard.classList.add('recommended');
+        document.getElementById('card-mac-arm').classList.add('recommended');
       } else {
         primaryBtn.href = document.getElementById('dl-win-exe').href;
         primaryLabel.textContent = 'Download for Windows (.exe)';
-        winCard.classList.add('recommended');
+        document.getElementById('card-win').classList.add('recommended');
       }
     })();
 
-    // 2. Auto-fetch GitHub Releases so links & total download count stay up-to-date
+    // 3. Auto-sync latest GitHub Releases & total download count
     (async function syncLatestRelease() {
       try {
         const res = await fetch('https://api.github.com/repos/matthewbaileyus/Aegis/releases');
@@ -736,7 +774,7 @@
       } catch (_) {}
     })();
 
-    // 3. Interactive 3D Particle Dust Orb Preview
+    // 4. Interactive 3D Particle Dust Orb Preview
     (function initOrb() {
       const canvas = document.getElementById('orbCanvas');
       const ctx = canvas.getContext('2d');
@@ -744,30 +782,9 @@
       const cx = W / 2, cy = H / 2;
 
       const themes = {
-        gemini: {
-          c1: [56, 189, 248],
-          c2: [129, 140, 248],
-          accent: '#38bdf8',
-          accent2: '#818cf8',
-          glow: 'rgba(56, 189, 248, 0.25)',
-          caption: 'Gemini Live — Real-time audio, vision & Google Search grounding'
-        },
-        claude: {
-          c1: [245, 158, 11],
-          c2: [234, 88, 12],
-          accent: '#f59e0b',
-          accent2: '#ea580c',
-          glow: 'rgba(245, 158, 11, 0.22)',
-          caption: 'Anthropic Claude — Sonnet reasoning, code & tool use with HD/offline voice'
-        },
-        openai: {
-          c1: [16, 185, 129],
-          c2: [52, 211, 153],
-          accent: '#10b981',
-          accent2: '#34d399',
-          glow: 'rgba(16, 185, 129, 0.22)',
-          caption: 'OpenAI ChatGPT — Realtime WebRTC voice (gpt-realtime) + vision'
-        }
+        gemini: { c1: [56, 189, 248], c2: [129, 140, 248], accent: '#38bdf8', accent2: '#818cf8', glow: 'rgba(56, 189, 248, 0.25)', caption: 'Gemini Live — Real-time audio, vision & Google Search' },
+        claude: { c1: [245, 158, 11], c2: [234, 88, 12], accent: '#f59e0b', accent2: '#ea580c', glow: 'rgba(245, 158, 11, 0.22)', caption: 'Anthropic Claude — Sonnet reasoning, code & tool use' },
+        openai: { c1: [16, 185, 129], c2: [52, 211, 153], accent: '#10b981', accent2: '#34d399', glow: 'rgba(16, 185, 129, 0.22)', caption: 'OpenAI ChatGPT — Realtime WebRTC voice + vision' }
       };
 
       const order = ['gemini', 'claude', 'openai'];
@@ -791,98 +808,70 @@
       document.querySelectorAll('.model-tab').forEach((btn) => {
         btn.addEventListener('click', () => setTheme(btn.dataset.model));
       });
+      canvas.addEventListener('click', () => setTheme(order[(currentIdx + 1) % order.length]));
 
-      canvas.addEventListener('click', () => {
-        const nextKey = order[(currentIdx + 1) % order.length];
-        setTheme(nextKey);
-      });
-
-      // Generate Fibonacci sphere particles
-      const N = 420;
+      const N = 400;
       const pts = [];
       const golden = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < N; i++) {
         const y = 1 - (i / (N - 1)) * 2;
         const r = Math.sqrt(1 - y * y);
         const theta = golden * i;
-        pts.push({
-          x: Math.cos(theta) * r,
-          y,
-          z: Math.sin(theta) * r,
-          phase: Math.random() * Math.PI * 2,
-          mix: Math.random()
-        });
+        pts.push({ x: Math.cos(theta) * r, y, z: Math.sin(theta) * r, phase: Math.random() * Math.PI * 2, mix: Math.random() });
       }
 
       let t = 0;
       function frame() {
-        t += 0.014;
+        t += 0.012;
         pulse *= 0.92;
         ctx.clearRect(0, 0, W, H);
-
         const [r1, g1, b1] = activeTheme.c1;
         const [r2, g2, b2] = activeTheme.c2;
 
-        // Soft inner core glow
-        const coreGrad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 210);
+        const coreGrad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 195);
         coreGrad.addColorStop(0, `rgba(${r1}, ${g1}, ${b1}, 0.28)`);
         coreGrad.addColorStop(0.55, `rgba(${r2}, ${g2}, ${b2}, 0.09)`);
         coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = coreGrad;
         ctx.beginPath();
-        ctx.arc(cx, cy, 210, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 195, 0, Math.PI * 2);
         ctx.fill();
 
-        const rotY = t * 0.65;
-        const rotX = Math.sin(t * 0.4) * 0.25;
+        const rotY = t * 0.55;
+        const rotX = Math.sin(t * 0.35) * 0.22;
         const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
         const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-        const baseR = 148 + pulse * 16;
+        const baseR = 138 + pulse * 14;
 
         for (let i = 0; i < N; i++) {
           const p = pts[i];
-          const wave = 1 + 0.06 * Math.sin(t * 2.4 + p.phase + p.y * 4);
-          let x = p.x * wave;
-          let y = p.y * wave;
-          let z = p.z * wave;
-
-          // Rotate Y then X
-          const x1 = x * cosY - z * sinY;
-          const z1 = x * sinY + z * cosY;
-          const y2 = y * cosX - z1 * sinX;
-          const z2 = y * sinX + z1 * cosX;
-
+          const wave = 1 + 0.05 * Math.sin(t * 2.0 + p.phase + p.y * 4);
+          const x1 = p.x * wave * cosY - p.z * wave * sinY;
+          const z1 = p.x * wave * sinY + p.z * wave * cosY;
+          const y2 = p.y * wave * cosX - z1 * sinX;
+          const z2 = p.y * wave * sinX + z1 * cosX;
           const depth = (z2 + 1.6) / 2.6;
-          const px = cx + x1 * baseR;
-          const py = cy + y2 * baseR;
-          const size = Math.max(1.1, depth * 3.4);
-
           const cr = Math.round(r1 + (r2 - r1) * p.mix);
           const cg = Math.round(g1 + (g2 - g1) * p.mix);
           const cb = Math.round(b1 + (b2 - b1) * p.mix);
-          const alpha = Math.min(0.95, Math.max(0.12, depth * 0.9));
-
-          ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha})`;
+          ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${Math.min(0.95, Math.max(0.12, depth * 0.9))})`;
           ctx.beginPath();
-          ctx.arc(px, py, size, 0, Math.PI * 2);
+          ctx.arc(cx + x1 * baseR, cy + y2 * baseR, Math.max(1.1, depth * 3.2), 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // Orbiting 5 control moons
         for (let m = 0; m < 5; m++) {
-          const ang = t * 0.45 + (m * Math.PI * 2) / 5;
-          const mx = cx + Math.cos(ang) * 218;
-          const my = cy + Math.sin(ang) * 218 * 0.42;
+          const ang = t * 0.4 + (m * Math.PI * 2) / 5;
+          const mx = cx + Math.cos(ang) * 204;
+          const my = cy + Math.sin(ang) * 204 * 0.42;
           const front = Math.sin(ang) > 0;
           ctx.fillStyle = front ? `rgba(${r1}, ${g1}, ${b1}, 0.85)` : `rgba(${r2}, ${g2}, ${b2}, 0.35)`;
           ctx.beginPath();
-          ctx.arc(mx, my, front ? 7 : 4.5, 0, Math.PI * 2);
+          ctx.arc(mx, my, front ? 6.5 : 4.2, 0, Math.PI * 2);
           ctx.fill();
         }
-
         requestAnimationFrame(frame);
       }
-
       frame();
     })();
   </script>
