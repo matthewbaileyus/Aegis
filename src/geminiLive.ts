@@ -4,6 +4,7 @@ import { executeUnifiedTool, getEnabledToolDefs, getMemoryPromptSuffix } from ".
 import { getCachedSecret } from "./secrets";
 import { acquireSmartMicStream } from "./aecMic";
 import type { SmartMicHandle } from "./aecMic";
+import { createMicTapNode } from "./micWorklet";
 import {
   onExchangeEnded,
   onModelSpeakingChange,
@@ -103,37 +104,6 @@ const MODELS = [
   "gemini-3.1-flash-live-preview",
 ];
 
-function floatTo16BitPCM(input: Float32Array): Int16Array {
-  const out = new Int16Array(input.length);
-  for (let i = 0; i < input.length; i++) {
-    const s = Math.max(-1, Math.min(1, input[i]));
-    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-  }
-  return out;
-}
-
-function downsampleBuffer(buffer: Float32Array, inputRate: number, outRate: number): Float32Array {
-  if (outRate === inputRate) return buffer;
-  const ratio = inputRate / outRate;
-  const newLength = Math.round(buffer.length / ratio);
-  const result = new Float32Array(newLength);
-  let offsetResult = 0;
-  let offsetBuffer = 0;
-  while (offsetResult < result.length) {
-    const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
-    let accum = 0;
-    let count = 0;
-    for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
-      accum += buffer[i];
-      count++;
-    }
-    result[offsetResult] = count > 0 ? accum / count : 0;
-    offsetResult++;
-    offsetBuffer = nextOffsetBuffer;
-  }
-  return result;
-}
-
 function arrayBufferToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
@@ -167,7 +137,7 @@ export class GeminiLiveEngine {
   private outputAnalyser: AnalyserNode | null = null;
   private analyserData: Uint8Array<ArrayBuffer> | null = null;
   private speakingMeterTimer: number | null = null;
-  private processor: ScriptProcessorNode | null = null;
+  private processor: AudioNode | null = null;
   private session: any = null;
   private connecting = false;
   private nextPlayTime = 0;
@@ -466,65 +436,63 @@ export class GeminiLiveEngine {
       }
       this.inputCtx = new AudioContext();
       const source = this.inputCtx.createMediaStreamSource(this.micStream);
-      this.processor = this.inputCtx.createScriptProcessor(2048, 1, 1);
       const silentGain = this.inputCtx.createGain();
       silentGain.gain.value = 0;
 
-      this.processor.onaudioprocess = (ev) => {
-        if (this.destroyed || this.muted) return;
-        const input = ev.inputBuffer.getChannelData(0);
-
-        let sum = 0;
-        for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
-        const rms = Math.sqrt(sum / input.length);
-        overview.micSample(rms, this.isModelSpeaking);
-        if (!this.isModelSpeaking) {
-          this.cb.onAudioLevel(rms > 0.012 ? Math.min(1, rms * 9) : 0);
-        }
-
-        const down = downsampleBuffer(input, this.inputCtx!.sampleRate, 16000);
-        const pcm = floatTo16BitPCM(down);
-        const b64 = arrayBufferToBase64(new Uint8Array(pcm.buffer));
-
-        if (!this.session) {
-          if (this.connecting) {
-            // Keep the first words through model setup and fallback attempts.
-            const maxChunks = Math.ceil(30 * this.inputCtx!.sampleRate / input.length);
-            if (this.preRoll.length < maxChunks) this.preRoll.push(b64);
-          } else {
-            this.preRoll.push(b64);
-            if (this.preRoll.length > 8) this.preRoll.shift();
+      this.processor = await createMicTapNode(
+        this.inputCtx,
+        { chunkSize: 2048, downsampleTo16k: true },
+        (frame) => {
+          if (this.destroyed || this.muted || !frame.pcm16) return;
+          const rms = frame.rms;
+          overview.micSample(rms, this.isModelSpeaking);
+          if (!this.isModelSpeaking) {
+            this.cb.onAudioLevel(rms > 0.012 ? Math.min(1, rms * 9) : 0);
           }
-        }
 
-        if (rms > 0.017) {
-          this.speakingFrames++;
-          if (this.speakingFrames >= 2 && !this.isModelSpeaking) {
-            onUserVoiceExchangeStart();
-          }
-          if (this.session) {
-            this.resetSleepTimer();
-          } else if (!this.connecting && this.speakingFrames >= 2) {
-            const key = this.getKey();
-            if (!key) {
-              this.emitStatus("no-key", "Add Gemini key in Dashboard");
+          const b64 = arrayBufferToBase64(new Uint8Array(frame.pcm16.buffer));
+
+          if (!this.session) {
+            if (this.connecting) {
+              // Keep the first words through model setup and fallback attempts.
+              const maxChunks = Math.ceil(30 * (this.inputCtx?.sampleRate || 48000) / frame.sampleCount);
+              if (this.preRoll.length < maxChunks) this.preRoll.push(b64);
             } else {
-              this.connectSession(0);
+              this.preRoll.push(b64);
+              if (this.preRoll.length > 8) this.preRoll.shift();
             }
           }
-        } else {
-          this.speakingFrames = Math.max(0, this.speakingFrames - 1);
-        }
 
-        if (this.session) {
-          try {
-            this.session.sendRealtimeInput({
-              audio: { data: b64, mimeType: "audio/pcm;rate=16000" },
-            });
-          } catch {}
-        }
-      };
+          if (rms > 0.017) {
+            this.speakingFrames++;
+            if (this.speakingFrames >= 2 && !this.isModelSpeaking) {
+              onUserVoiceExchangeStart();
+            }
+            if (this.session) {
+              this.resetSleepTimer();
+            } else if (!this.connecting && this.speakingFrames >= 2) {
+              const key = this.getKey();
+              if (!key) {
+                this.emitStatus("no-key", "Add Gemini key in Dashboard");
+              } else {
+                this.connectSession(0);
+              }
+            }
+          } else {
+            this.speakingFrames = Math.max(0, this.speakingFrames - 1);
+          }
 
+          if (this.session) {
+            try {
+              this.session.sendRealtimeInput({
+                audio: { data: b64, mimeType: "audio/pcm;rate=16000" },
+              });
+            } catch {}
+          }
+        }
+      );
+
+      if (this.destroyed || !this.inputCtx) return;
       source.connect(this.processor);
       this.processor.connect(silentGain);
       silentGain.connect(this.inputCtx.destination);

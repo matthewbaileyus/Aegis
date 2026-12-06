@@ -8,13 +8,10 @@ import type { McpToolInfo, UploadAttachment } from "./geminiLive";
 import { getCachedSecret, hydrateSecrets, saveSecret } from "./secrets";
 import { isSystemAecEnabled, setSystemAecEnabled } from "./aecMic";
 import { isAutoPauseMediaEnabled, setAutoPauseMediaEnabled } from "./mediaDuck";
+import { THEMES } from "./themes";
 import "./PanelHud.css";
 
-export const THEMES = [
-  { id: "gemini", name: "Google Gemini", subtitle: "Gemini Live Voice + Chat", colors: ["#38bdf8", "#818cf8", "#c084fc", "#e0f2fe"], accent: "#38bdf8", rgb: "56, 189, 248" },
-  { id: "claude", name: "Anthropic Claude", subtitle: "Claude Chat + Code", colors: ["#d97757", "#f59e0b", "#fbbf24", "#fef3c7"], accent: "#f59e0b", rgb: "245, 158, 11" },
-  { id: "chatgpt", name: "OpenAI ChatGPT", subtitle: "Realtime Voice + Chat", colors: ["#10a37f", "#14b8a6", "#34d399", "#d1fae5"], accent: "#10b981", rgb: "16, 185, 129" },
-];
+export { THEMES };
 
 const GEMINI_VOICES: [string, string][] = [
   ["Aoede", "Breezy"], ["Puck", "Upbeat"], ["Charon", "Informative"], ["Kore", "Firm"],
@@ -167,6 +164,9 @@ async function readFileAsAttachment(file: File): Promise<UploadAttachment> {
   return { name: file.name, mimeType, data: btoa(binary) };
 }
 
+const IS_MAC = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || navigator.userAgent);
+const KEYCHAIN_LABEL = IS_MAC ? "macOS Keychain" : "Windows Credential Manager";
+
 export function PanelView({ panel }: { panel: string }) {
   const [activeTheme, setActiveTheme] = useState<number>(() => Number(localStorage.getItem("aegis_theme") || "0"));
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -195,7 +195,7 @@ export function PanelView({ panel }: { panel: string }) {
   );
 
   const [plugins, setPlugins] = useState([
-    { id: "pc-apps", name: "Windows App & Window Control", enabled: localStorage.getItem("aegis_tool_pc_apps") !== "0" },
+    { id: "pc-apps", name: IS_MAC ? "macOS App & Window Control" : "Windows App & Window Control", enabled: localStorage.getItem("aegis_tool_pc_apps") !== "0" },
     { id: "clipboard", name: "Clipboard Superpowers", enabled: localStorage.getItem("aegis_tool_clipboard") !== "0" },
     { id: "local_fs", name: "Local Filesystem (Read-Only)", enabled: localStorage.getItem("aegis_tool_local_fs") !== "0" },
     { id: "github", name: "GitHub", enabled: localStorage.getItem("aegis_tool_github") === "1" },
@@ -434,7 +434,7 @@ export function PanelView({ panel }: { panel: string }) {
     ]);
     await emit("keys-updated", keys);
     await emit("voice-changed", { provider: th.id, voice: voicesByModel[th.id] });
-    setSavedMsg("Settings saved & keys encrypted in Windows Credential Manager");
+    setSavedMsg(`Settings saved & keys encrypted in ${KEYCHAIN_LABEL}`);
     setTimeout(() => setSavedMsg(""), 2600);
   };
 
@@ -842,7 +842,7 @@ export function PanelView({ panel }: { panel: string }) {
                             <option key={`o-${vName}`} value={`openai:${vName}`}>{vName} — {vDesc} (OpenAI HD)</option>
                           ))}
                         </optgroup>
-                        <optgroup label="Windows Local Voices (Free Offline)">
+                        <optgroup label={IS_MAC ? "macOS Local Voices (Free Offline)" : "Windows Local Voices (Free Offline)"}>
                           {claudeVoices.map(([vName, vDesc]) => (
                             <option key={`w-${vName}`} value={`system:${vName}`}>{vName} — {vDesc}</option>
                           ))}
@@ -874,7 +874,7 @@ export function PanelView({ panel }: { panel: string }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div>
                   <div className="hud-section-title">API Keys &amp; System Controls</div>
-                  <div className="hud-section-sub">Encrypted in OS Keychain / Windows Credential Manager</div>
+                  <div className="hud-section-sub">Encrypted in {KEYCHAIN_LABEL}</div>
                 </div>
                 {(["gemini", "claude", "chatgpt"] as const).map((k) => (
                   <div key={k}>

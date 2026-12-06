@@ -6,6 +6,7 @@ import { executeUnifiedTool, getEnabledToolDefs, getMemoryPromptSuffix } from ".
 import { getCachedSecret } from "./secrets";
 import { acquireSmartMicStream } from "./aecMic";
 import type { SmartMicHandle } from "./aecMic";
+import { createMicTapNode } from "./micWorklet";
 import {
   keepMediaPaused,
   onExchangeEnded,
@@ -34,8 +35,8 @@ export class OpenAILiveEngine {
   private micGate: GainNode | null = null;
   private gatedDest: MediaStreamAudioDestinationNode | null = null;
   private gateOpenUntil = 0;
-  private processor: ScriptProcessorNode | null = null;
-  private rawRecorder: ScriptProcessorNode | null = null;
+  private processor: AudioNode | null = null;
+  private rawRecorder: AudioNode | null = null;
   private preRoll: Float32Array[] = [];
   private replayingPreRoll = false;
   private pc: RTCPeerConnection | null = null;
@@ -194,61 +195,62 @@ export class OpenAILiveEngine {
       voiceFilter.frequency.value = 450;
       voiceFilter.Q.value = 0.9;
 
-      this.processor = this.inputCtx.createScriptProcessor(2048, 1, 1);
-      this.rawRecorder = this.inputCtx.createScriptProcessor(2048, 1, 1);
       const silent = this.inputCtx.createGain();
       silent.gain.value = 0;
 
-      this.rawRecorder.onaudioprocess = (ev) => {
-        if (this.destroyed || this.muted || (this.pc && !this.connecting)) return;
-        const raw = ev.inputBuffer.getChannelData(0);
-        const copy = new Float32Array(raw.length);
-        copy.set(raw);
-        this.preRoll.push(copy);
-        const maxChunks = this.connecting ? 240 : 12;
-        if (this.preRoll.length > maxChunks) {
-          this.preRoll.splice(0, this.preRoll.length - maxChunks);
-        }
-      };
-
-      this.processor.onaudioprocess = (ev) => {
-        if (this.destroyed || this.muted) {
-          if (this.micGate) this.micGate.gain.value = 0;
-          return;
-        }
-        const input = ev.inputBuffer.getChannelData(0);
-        let sum = 0;
-        for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
-        const rms = Math.sqrt(sum / input.length);
-        overview.micSample(rms * 2.2, this.isModelSpeaking);
-        if (!this.isModelSpeaking) {
-          this.cb.onAudioLevel(rms > 0.008 ? Math.min(1, rms * 18) : 0);
-        }
-        const nowMs = performance.now();
-        if (rms > 0.009) {
-          this.speakingFrames++;
-          if (this.speakingFrames >= 2) {
-            this.gateOpenUntil = nowMs + 1600;
-            if (this.speakingFrames >= 3 && !this.isModelSpeaking) {
-              onUserVoiceExchangeStart();
-            }
-            if (this.pc) {
-              this.resetSleepTimer();
-            } else if (!this.connecting && this.speakingFrames >= 3) {
-              const key = this.getKey();
-              if (!key) this.emitStatus("no-key", "Add OpenAI key in Dashboard");
-              else void this.connectSession();
-            }
+      this.rawRecorder = await createMicTapNode(
+        this.inputCtx,
+        { chunkSize: 2048, emitFloat32: true },
+        (frame) => {
+          if (this.destroyed || this.muted || (this.pc && !this.connecting) || !frame.float32) return;
+          this.preRoll.push(frame.float32);
+          const maxChunks = this.connecting ? 240 : 12;
+          if (this.preRoll.length > maxChunks) {
+            this.preRoll.splice(0, this.preRoll.length - maxChunks);
           }
-        } else {
-          this.speakingFrames = Math.max(0, this.speakingFrames - 1);
         }
-        if (this.micGate) {
-          this.micGate.gain.value =
-            !this.isModelSpeaking && !this.replayingPreRoll && nowMs < this.gateOpenUntil ? 1 : 0;
-        }
-      };
+      );
 
+      this.processor = await createMicTapNode(
+        this.inputCtx,
+        { chunkSize: 2048 },
+        (frame) => {
+          if (this.destroyed || this.muted) {
+            if (this.micGate) this.micGate.gain.value = 0;
+            return;
+          }
+          const rms = frame.rms;
+          overview.micSample(rms * 2.2, this.isModelSpeaking);
+          if (!this.isModelSpeaking) {
+            this.cb.onAudioLevel(rms > 0.008 ? Math.min(1, rms * 18) : 0);
+          }
+          const nowMs = performance.now();
+          if (rms > 0.009) {
+            this.speakingFrames++;
+            if (this.speakingFrames >= 2) {
+              this.gateOpenUntil = nowMs + 1600;
+              if (this.speakingFrames >= 3 && !this.isModelSpeaking) {
+                onUserVoiceExchangeStart();
+              }
+              if (this.pc) {
+                this.resetSleepTimer();
+              } else if (!this.connecting && this.speakingFrames >= 3) {
+                const key = this.getKey();
+                if (!key) this.emitStatus("no-key", "Add OpenAI key in Dashboard");
+                else void this.connectSession();
+              }
+            }
+          } else {
+            this.speakingFrames = Math.max(0, this.speakingFrames - 1);
+          }
+          if (this.micGate) {
+            this.micGate.gain.value =
+              !this.isModelSpeaking && !this.replayingPreRoll && nowMs < this.gateOpenUntil ? 1 : 0;
+          }
+        }
+      );
+
+      if (this.destroyed || !this.inputCtx) return;
       source.connect(this.rawRecorder);
       this.rawRecorder.connect(silent);
       source.connect(voiceFilter);

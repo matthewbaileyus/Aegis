@@ -1,20 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { getCurrentWindow, currentMonitor, PhysicalPosition } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { emit, listen } from "@tauri-apps/api/event";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { serveOverview } from "./sessionOverview";
-import { ReplyMoons } from "./ReplyMoons";
-import { GeminiLiveEngine, migrateAegisStorage } from "./geminiLive";
-import type { UploadAttachment } from "./geminiLive";
-import { OpenAILiveEngine } from "./openaiLive";
-import { ClaudeVoiceEngine } from "./claudeVoice";
-import { PanelView, THEMES } from "./PanelView";
+import type { GeminiLiveEngine, UploadAttachment } from "./geminiLive";
+import type { OpenAILiveEngine } from "./openaiLive";
+import type { ClaudeVoiceEngine } from "./claudeVoice";
+import { THEMES, migrateAegisStorage } from "./themes";
 import { getCachedSecret, hydrateSecrets } from "./secrets";
-import { DustOrb } from "./DustOrb";
 import type { OrbLiveRefs } from "./DustOrb";
 import "./App.css";
+
+const LazyPanelView = lazy(() => import("./PanelView").then((m) => ({ default: m.PanelView })));
+const LazyDustOrb = lazy(() => import("./DustOrb").then((m) => ({ default: m.DustOrb })));
+const LazyReplyMoons = lazy(() => import("./ReplyMoons").then((m) => ({ default: m.ReplyMoons })));
 
 type OrbState = "idle" | "listening" | "thinking" | "speaking";
 type ActiveEngine = GeminiLiveEngine | OpenAILiveEngine | ClaudeVoiceEngine;
@@ -63,8 +64,16 @@ async function openPanelWindow(panelId: string, title: string, width: number, he
 export default function App() {
   const hash = window.location.hash.replace("#", "");
   if (hash) {
-    return <PanelView panel={hash} />;
+    return (
+      <Suspense fallback={null}>
+        <LazyPanelView panel={hash} />
+      </Suspense>
+    );
   }
+  return <OrbApp />;
+}
+
+function OrbApp() {
 
   const replyAnchor = useRef<HTMLDivElement | null>(null);
   const moonRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -231,6 +240,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    let engine: ActiveEngine | null = null;
     const provider = (THEMES[themeIndex] || THEMES[0]).id;
     const callbacks = {
       onStatus: (status: any, detail?: string) => {
@@ -255,33 +266,46 @@ export default function App() {
       },
     };
 
-    const engine: ActiveEngine =
-      provider === "chatgpt"
-        ? new OpenAILiveEngine(callbacks)
-        : provider === "claude"
-        ? new ClaudeVoiceEngine(callbacks)
-        : new GeminiLiveEngine(callbacks);
+    const boot = async () => {
+      const created: ActiveEngine =
+        provider === "chatgpt"
+          ? new (await import("./openaiLive")).OpenAILiveEngine(callbacks)
+          : provider === "claude"
+          ? new (await import("./claudeVoice")).ClaudeVoiceEngine(callbacks)
+          : new (await import("./geminiLive")).GeminiLiveEngine(callbacks);
 
-    liveEngineRef.current = engine;
-    const keyName = provider === "chatgpt" ? "key_chatgpt" : provider === "claude" ? "key_claude" : "key_gemini";
-    engine.setApiKey(getCachedSecret(keyName));
-    void hydrateSecrets().then(() => {
-      if (liveEngineRef.current === engine) {
-        engine.setApiKey(getCachedSecret(keyName));
+      if (cancelled) {
+        created.destroy();
+        return;
       }
-    });
-    if (localStorage.getItem("aegis_vision") === "1") {
-      void engine.setVisionEnabled(true);
-    }
-    if (stateRef.current.micMuted) {
-      void engine.setMuted(true);
-    } else {
-      void engine.startLocalMonitor();
-    }
+
+      engine = created;
+      liveEngineRef.current = created;
+      const keyName = provider === "chatgpt" ? "key_chatgpt" : provider === "claude" ? "key_claude" : "key_gemini";
+      created.setApiKey(getCachedSecret(keyName));
+      void hydrateSecrets().then(() => {
+        if (!cancelled && liveEngineRef.current === created) {
+          created.setApiKey(getCachedSecret(keyName));
+        }
+      });
+      if (localStorage.getItem("aegis_vision") === "1") {
+        void created.setVisionEnabled(true);
+      }
+      if (stateRef.current.micMuted) {
+        void created.setMuted(true);
+      } else {
+        void created.startLocalMonitor();
+      }
+    };
+
+    void boot();
 
     return () => {
-      engine.destroy();
-      if (liveEngineRef.current === engine) liveEngineRef.current = null;
+      cancelled = true;
+      if (engine) {
+        engine.destroy();
+        if (liveEngineRef.current === engine) liveEngineRef.current = null;
+      }
     };
   }, [themeIndex]);
 
@@ -366,7 +390,9 @@ export default function App() {
         setHoveredMoon(null);
       }}
     >
-      <DustOrb liveRef={stateRef} onFrame={updateMoonOrbits} />
+      <Suspense fallback={null}>
+        <LazyDustOrb liveRef={stateRef} onFrame={updateMoonOrbits} />
+      </Suspense>
 
       <div
         onMouseDown={(e) => {
@@ -389,7 +415,9 @@ export default function App() {
         }}
       />
 
-      <ReplyMoons hidden={ghostMode} anchor={replyAnchor} />
+      <Suspense fallback={null}>
+        <LazyReplyMoons hidden={ghostMode} anchor={replyAnchor} />
+      </Suspense>
       {!ghostMode && MOONS.map((m, idx) => {
         const isMutedMic = m.id === "voice" && micMuted;
         const isLiveVision = m.id === "vision" && visionActive;
