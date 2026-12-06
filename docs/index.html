@@ -749,9 +749,7 @@
         const rel = releases.find((r) => !r.draft && !r.prerelease) || releases[0];
         if (!rel || !rel.tag_name) return;
 
-        const dlText = totalDownloads > 0
-          ? ` • ${totalDownloads.toLocaleString()} ${totalDownloads === 1 ? 'download' : 'downloads'}`
-          : '';
+        const dlText = ` • ${totalDownloads.toLocaleString()} ${totalDownloads === 1 ? 'download' : 'downloads'}`;
         document.getElementById('version-badge').textContent =
           `${rel.tag_name} • Free & Open Source${dlText}`;
 
