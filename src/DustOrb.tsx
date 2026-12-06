@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MutableRefObject } from "react";
 
-export type OrbVisualState = "idle" | "listening" | "speaking";
+export type OrbVisualState = "idle" | "listening" | "thinking" | "speaking";
 
 export interface OrbLiveRefs {
   themeIndex: number;
@@ -168,19 +168,37 @@ precision highp float;
 in vec2 vUv;
 uniform vec3 uBackingColor;
 uniform vec3 uCoreColor;
+uniform vec3 uVeinColor;
 uniform float uEnergy;
+uniform float uVoice;
+uniform float uListen;
+uniform float uThink;
+uniform float uSpeak;
+uniform float uWavePhase;
 uniform float uPulse;
 out vec4 fragColor;
 
 void main() {
   float d = length(vUv);
-  // Orb sits comfortably inside ~0.48 of the 260x260 half-width (~62px radius)
-  float radius = 0.45 + uEnergy * 0.025 + uPulse * 0.03;
-  float mask = 1.0 - smoothstep(radius * 0.15, radius * 1.18, d);
-  float coreMask = 1.0 - smoothstep(0.0, radius * 0.85, d);
-  // Subtle dark translucent core for contrast on light desktops + soft theme tint
-  float alpha = mask * (0.58 + uEnergy * 0.08);
-  vec3 col = mix(uBackingColor, uCoreColor * 0.42, coreMask * (0.52 + uEnergy * 0.25));
+  // Base radius expands clearly when speaking and pulses gently when listening/thinking
+  float thinkPulse = sin(uWavePhase * 2.2) * 0.018 * uThink;
+  float radius = 0.41
+    + uListen * (0.015 + uVoice * 0.04)
+    + uThink * (0.01 + thinkPulse)
+    + uSpeak * (0.045 + uVoice * 0.065)
+    + uPulse * 0.03;
+
+  float mask = 1.0 - smoothstep(radius * 0.15, radius * 1.22, d);
+  float coreMask = 1.0 - smoothstep(0.0, radius * 0.88, d);
+
+  // Subtle luminous outer halo ring during listening & thinking
+  float ringDist = abs(d - (radius * 0.96));
+  float listenRing = exp(-ringDist * ringDist * 260.0) * (uListen * (0.28 + uVoice * 0.55) + uThink * (0.34 + 0.18 * sin(uWavePhase * 2.6)));
+
+  float alpha = clamp(mask * (0.54 + uEnergy * 0.12 + uSpeak * 0.08 + uVoice * 0.08) + listenRing * 0.42, 0.0, 0.95);
+  vec3 coreTint = mix(uCoreColor * 0.45, uVeinColor * 0.82, clamp(uSpeak * 0.45 + uThink * 0.5 + uVoice * 0.45, 0.0, 1.0));
+  vec3 col = mix(uBackingColor, coreTint, coreMask * (0.48 + uEnergy * 0.25 + uSpeak * 0.24 + uVoice * 0.22));
+  col += uVeinColor * listenRing * 0.85;
   fragColor = vec4(col * alpha, alpha);
 }
 `;
@@ -199,6 +217,10 @@ uniform float uRotY;
 uniform float uDpr;
 uniform float uEnergy;
 uniform float uVoice;
+uniform float uListen;
+uniform float uThink;
+uniform float uSpeak;
+uniform float uWavePhase;
 uniform float uPulse;
 uniform vec2 uPointer;
 
@@ -206,14 +228,19 @@ out float vAlpha;
 out float vColorMix;
 
 void main() {
-  float angY = uRotY * 0.72 + aRand.y * 0.4;
+  float angY = uRotY * (0.72 + uThink * 0.45) + aRand.y * 0.4;
   float angX = sin(uTime * 0.24 + aRand.y) * 0.26;
 
   float cy = cos(angY), sy = sin(angY);
   float cx = cos(angX), sx = sin(angX);
 
   vec3 p = aPos;
-  float breathe = 1.0 + sin(uTime * 1.05 + aRand.y * 6.2831) * 0.04 + uVoice * 0.065 + uPulse * 0.09;
+  // Idle: calm compact core | Listening: gentle voice swell | Thinking: focused pulsing reactor | Speaking: radiant bloom
+  float thinkFocus = 1.0 - uThink * 0.16 + sin(uWavePhase * 2.2 + aRand.y * 6.2831) * 0.06 * uThink;
+  float breathe = (0.90 + sin(uTime * 1.05 + aRand.y * 6.2831) * 0.035) * thinkFocus
+    + uListen * uVoice * 0.14
+    + uSpeak * (0.10 + uVoice * 0.22)
+    + uPulse * 0.10;
   p *= breathe;
 
   // Rotate in 3D
@@ -230,10 +257,10 @@ void main() {
   vec2 ndc = (r2.xy * f) / z;
 
   gl_Position = vec4(ndc, 0.0, 1.0);
-  gl_PointSize = (18.0 + aRand.x * 24.0) * (1.0 + uVoice * 0.14) * uDpr * (4.8 / z);
+  gl_PointSize = (17.0 + aRand.x * 24.0) * (1.0 + uSpeak * 0.16 + uVoice * 0.22) * uDpr * (4.8 / z);
 
   float depthFade = smoothstep(-0.75, 0.75, r2.z);
-  vAlpha = (0.044 + uEnergy * 0.022 + uVoice * 0.028) * (0.55 + 0.45 * depthFade);
+  vAlpha = (0.034 + uListen * (0.015 + uVoice * 0.045) + uThink * 0.048 + uSpeak * (0.045 + uVoice * 0.065)) * (0.55 + 0.45 * depthFade);
   vColorMix = aRand.z;
 }
 `;
@@ -278,8 +305,12 @@ uniform sampler3D uNoise;
 uniform float uTime;
 uniform float uRotY;
 uniform float uDpr;
-uniform float uEnergy;    // 0=rest, 0.5=listen, 1.0=speak
+uniform float uEnergy;    // 0=rest, 0.45=listen, 0.75=think, 1.0=speak
 uniform float uVoice;     // smoothed audioLevel 0..1
+uniform float uListen;    // 0..1 listening state weight
+uniform float uThink;     // 0..1 thinking/connecting state weight
+uniform float uSpeak;     // 0..1 speaking state weight
+uniform float uWavePhase; // monotonically integrated phase for fluid sound/think waves
 uniform float uMuted;     // 0..1
 uniform float uPulse;     // 0..1 radial shockwave
 uniform vec2 uPointer;    // hover stir -1..1
@@ -299,9 +330,11 @@ void main() {
   float region = aMeta.y;
 
   // Smoothly integrated orbital rotation (never rewinds or jerks when voice changes)
-  float rotY = uRotY;
-  float rotX = sin(t * 0.18) * 0.26 + uPointer.y * 0.12;
-  float rotZ = uPointer.x * -0.09;
+  // During "thinking", add a subtle latitude-dependent spiral twist so it forms a coherent gyroscopic vortex
+  float thinkTwist = aDir.y * uThink * 0.85;
+  float rotY = uRotY + thinkTwist;
+  float rotX = sin(t * 0.18) * (0.24 - uThink * 0.08) + uPointer.y * 0.12;
+  float rotZ = uPointer.x * -0.09 + sin(uWavePhase * 0.7) * 0.08 * uThink;
 
   float cy = cos(rotY), sy = sin(rotY);
   float cx = cos(rotX), sx = sin(rotX);
@@ -313,29 +346,42 @@ void main() {
   vec4 n2 = textureLod(uNoise, n * 1.25 - flow * 1.2 + vec3(0.31, 0.17, 0.43), 0.0);
 
   // Calm harmonic shell displacement (fluid ribbons instead of jittery spikes)
-  float harmonic = sin(n.x * 4.4 + t * 0.68 + n1.r * 2.6)
-                 * cos(n.y * 4.0 - t * 0.56 + n2.r * 2.2)
-                 + sin(n.z * 4.8 + t * 0.52) * 0.36;
+  float harmonic = sin(n.x * 4.2 + t * 0.62 + n1.r * 2.5)
+                 * cos(n.y * 3.8 - t * 0.52 + n2.r * 2.1)
+                 + sin(n.z * 4.5 + t * 0.48) * 0.34;
 
   float amp = (region < 0.5)
-    ? (0.068 + uEnergy * 0.026 + uVoice * 0.048)
+    ? (0.052 + uListen * 0.02 + uSpeak * 0.042 + uVoice * 0.055)
     : (region < 1.5)
-      ? (0.052 + uEnergy * 0.02 + uVoice * 0.036)
-      : (0.038 + uEnergy * 0.022 + uVoice * 0.032);
+      ? (0.042 + uListen * 0.016 + uSpeak * 0.032 + uVoice * 0.042)
+      : (0.032 + uListen * 0.024 + uSpeak * 0.038 + uVoice * 0.048);
 
-  // Smooth breathing expansion on voice + gentle radial pulse on model switch
+  // State-specific fluid choreography (all smooth, zero jitter):
+  // 1) Listening: attentive upward ripple rings responding smoothly to your voice
+  float listenRipple = sin(n.y * 5.2 - uWavePhase * 1.5) * uListen * (0.018 + uVoice * 0.072);
+
+  // 2) Thinking: coherent equatorial JARVIS energy band + subtle breathing contraction
+  float equator = exp(-n.y * n.y * 6.5);
+  float thinkSculpt = uThink * (equator * (0.095 + 0.035 * sin(uWavePhase * 2.2 + n.x * 3.0)) - 0.045);
+
+  // 3) Speaking: unmistakable rhythmic vocal bloom + flowing acoustic surface wave
+  float speakWave = sin(n.y * 5.8 - uWavePhase * 2.0) * cos(n.x * 3.2 + uWavePhase * 1.1) * uSpeak * (0.028 + uVoice * 0.092);
+  float speakBloom = uSpeak * (0.048 + uVoice * 0.115) + uListen * (uVoice * 0.055);
+
+  // Smooth radial pulse on model switch / moon click
   float smoothPulse = uPulse * uPulse * (3.0 - 2.0 * uPulse);
-  float wave = sin(aMeta.x * 6.5 - smoothPulse * 5.2) * smoothPulse * 0.055;
-  float voiceBreath = uVoice * 0.032;
+  float wave = sin(aMeta.x * 6.5 - smoothPulse * 5.2) * smoothPulse * 0.06;
 
-  float r = aMeta.x + harmonic * amp + (n1.r - 0.5) * 0.07 + wave + voiceBreath;
+  // Idle is slightly more compact (0.91x) so active states visibly come alive
+  float stateScale = 0.91 + uListen * 0.05 + uThink * 0.03 + uSpeak * 0.09;
+  float r = aMeta.x * stateScale + harmonic * amp + (n1.r - 0.5) * 0.065 + listenRipple + thinkSculpt + speakWave + speakBloom + wave;
   // Clamp tightly so particles stay inside the 5 orbiting moons (<= 0.84 world units)
-  r = clamp(r, 0.22, 0.835);
+  r = clamp(r, 0.20, 0.84);
 
   // Gentle curl-like tangential swirl along the shell surface
   vec3 curl = (n1.gba - 0.5) * 2.0;
   vec3 tangent = curl - n * dot(curl, n);
-  vec3 pos = n * r + tangent * (0.045 + uEnergy * 0.028 + uVoice * 0.03);
+  vec3 pos = n * r + tangent * (0.04 + uEnergy * 0.03 + uVoice * 0.045);
 
   // Apply 3D orbital rotation
   vec3 r1 = vec3(pos.x * cy - pos.z * sy, pos.y, pos.x * sy + pos.z * cy);
@@ -360,16 +406,18 @@ void main() {
   // Depth (0 = back, 1 = front)
   vDepth = clamp((p.z + 0.85) / 1.7, 0.0, 1.0);
 
-  // Internal orbiting lamp illumination (creates real front-fold shadowing!)
+  // Internal orbiting lamp illumination + attentive rim glow when listening/speaking
   vec3 toLamp = uLampPos - p;
   float lampDist = length(toLamp);
   float lampAtten = 1.0 / (0.35 + lampDist * lampDist * 2.1);
   float rim = pow(max(0.0001, 1.0 - abs(normalize(p).z)), 1.6);
-  vLamp = clamp(lampAtten * 0.95 + rim * 0.24 + uVoice * 0.14, 0.0, 1.0);
+  float rimBoost = rim * (0.20 + uListen * (0.32 + uVoice * 0.42) + uSpeak * (0.24 + uVoice * 0.35) + uThink * 0.25);
+  vLamp = clamp(lampAtten * (0.85 + uSpeak * 0.28 + uVoice * 0.25) + rimBoost, 0.0, 1.0);
 
-  // Animated glowing energy veins across the folded harmonic creases
-  float channel = abs(sin((n1.r * 3.6 + n2.r * 2.2 + harmonic * 0.55) * 3.14159 - t * 0.58));
-  vVein = pow(max(0.0001, clamp(1.0 - channel, 0.0, 1.0)), 5.0) * (0.62 + uEnergy * 0.42 + uVoice * 0.72);
+  // Animated glowing energy veins — calm in idle, sweeping halo in thinking, luminous surge in speaking
+  float channel = abs(sin((n1.r * 3.5 + n2.r * 2.1 + harmonic * 0.55) * 3.14159 - uWavePhase * 0.72));
+  float thinkBand = equator * uThink * (0.55 + 0.45 * sin(atan(n.z, n.x) * 3.0 - uWavePhase * 2.4));
+  vVein = pow(max(0.0001, clamp(1.0 - channel, 0.0, 1.0)), 4.6) * (0.42 + uListen * (0.32 + uVoice * 0.85) + uThink * 0.75 + uSpeak * (0.78 + uVoice * 1.25)) + thinkBand * 0.95;
 
   // Calm shimmer for fine glitter specks
   vTwinkle = 0.62 + 0.38 * sin(t * (1.45 + aSpark * 2.1) + phase * 6.2831);
@@ -669,7 +717,13 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     const uBack = {
       backing: gl.getUniformLocation(backingProg, "uBackingColor"),
       core: gl.getUniformLocation(backingProg, "uCoreColor"),
+      vein: gl.getUniformLocation(backingProg, "uVeinColor"),
       energy: gl.getUniformLocation(backingProg, "uEnergy"),
+      voice: gl.getUniformLocation(backingProg, "uVoice"),
+      listen: gl.getUniformLocation(backingProg, "uListen"),
+      think: gl.getUniformLocation(backingProg, "uThink"),
+      speak: gl.getUniformLocation(backingProg, "uSpeak"),
+      wavePhase: gl.getUniformLocation(backingProg, "uWavePhase"),
       pulse: gl.getUniformLocation(backingProg, "uPulse"),
     };
     const uGas = {
@@ -678,6 +732,10 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       dpr: gl.getUniformLocation(gasProg, "uDpr"),
       energy: gl.getUniformLocation(gasProg, "uEnergy"),
       voice: gl.getUniformLocation(gasProg, "uVoice"),
+      listen: gl.getUniformLocation(gasProg, "uListen"),
+      think: gl.getUniformLocation(gasProg, "uThink"),
+      speak: gl.getUniformLocation(gasProg, "uSpeak"),
+      wavePhase: gl.getUniformLocation(gasProg, "uWavePhase"),
       pulse: gl.getUniformLocation(gasProg, "uPulse"),
       pointer: gl.getUniformLocation(gasProg, "uPointer"),
       core: gl.getUniformLocation(gasProg, "uCoreColor"),
@@ -690,6 +748,10 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       dpr: gl.getUniformLocation(dustProg, "uDpr"),
       energy: gl.getUniformLocation(dustProg, "uEnergy"),
       voice: gl.getUniformLocation(dustProg, "uVoice"),
+      listen: gl.getUniformLocation(dustProg, "uListen"),
+      think: gl.getUniformLocation(dustProg, "uThink"),
+      speak: gl.getUniformLocation(dustProg, "uSpeak"),
+      wavePhase: gl.getUniformLocation(dustProg, "uWavePhase"),
       muted: gl.getUniformLocation(dustProg, "uMuted"),
       pulse: gl.getUniformLocation(dustProg, "uPulse"),
       pointer: gl.getUniformLocation(dustProg, "uPointer"),
@@ -710,8 +772,11 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     const curCore: [number, number, number] = [...initPal.core];
     const curGlitter: [number, number, number] = [...initPal.glitter];
 
-    let curEnergy = 0.35;
+    let curEnergy = 0.2;
     let curVoice = 0;
+    let curListen = 0;
+    let curThink = 0;
+    let curSpeak = 0;
     let curMuted = 0;
     let curPtrX = 0;
     let curPtrY = 0;
@@ -719,6 +784,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     let lastPulseTrigger = liveRef.current.pulseTrigger;
     let simTime = 0;
     let rotY = 0;
+    let wavePhase = 0;
     let lastNow = performance.now();
     let frameParity = 0;
     let rafId = 0;
@@ -750,25 +816,30 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       pulseVal = Math.max(0, pulseVal - dt * 0.95);
 
       const targetMuted = st.micMuted ? 1.0 : 0.0;
-      const targetEnergy = st.micMuted
-        ? 0.08
-        : st.orbState === "speaking"
-          ? 0.85
-          : st.orbState === "listening"
-            ? 0.44
-            : 0.16;
+      const mode = st.micMuted ? "idle" : st.orbState;
+      const targetListen = mode === "listening" ? 1.0 : 0.0;
+      const targetThink = mode === "thinking" ? 1.0 : 0.0;
+      const targetSpeak = mode === "speaking" ? 1.0 : 0.0;
+      const targetEnergy =
+        mode === "speaking" ? 1.0
+        : mode === "thinking" ? 0.72
+        : mode === "listening" ? 0.45
+        : 0.10;
 
-      // Calm, liquid smoothing — prevents abrupt jumps or spastic jitter
-      const stateSmooth = 1 - Math.exp(-dt * 2.4);
+      // Liquid state morphing (distinct states, zero sudden snaps)
+      const stateSmooth = 1 - Math.exp(-dt * 3.2);
       const ptrSmooth = 1 - Math.exp(-dt * 3.5);
       const colorSmooth = 1 - Math.exp(-dt * 3.0);
 
       curEnergy += (targetEnergy - curEnergy) * stateSmooth;
+      curListen += (targetListen - curListen) * stateSmooth;
+      curThink += (targetThink - curThink) * stateSmooth;
+      curSpeak += (targetSpeak - curSpeak) * stateSmooth;
       curMuted += (targetMuted - curMuted) * stateSmooth;
 
-      // Asymmetric voice envelope: gentle attack, velvety slow release
-      const rawVoice = Math.min(1, Math.pow(Math.max(0, st.audioLevel), 0.78) * 0.92);
-      const voiceRate = rawVoice > curVoice ? 3.8 : 1.75;
+      // Responsive yet silky voice envelope: catches spoken phrasing cleanly without jitter
+      const rawVoice = st.micMuted ? 0 : Math.min(1, Math.pow(Math.max(0, st.audioLevel), 0.7) * 1.15);
+      const voiceRate = rawVoice > curVoice ? 6.2 : 2.3;
       curVoice += (rawVoice - curVoice) * (1 - Math.exp(-dt * voiceRate));
 
       curPtrX += ((st.hovering ? st.pointerX : 0) - curPtrX) * ptrSmooth;
@@ -794,9 +865,10 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       lerp3(curCore, targetCore, colorSmooth);
       lerp3(curGlitter, pal.glitter, colorSmooth);
 
-      // Monotonically integrate flow time & orbital rotation (zero angular whiplash)
-      simTime += dt * (0.58 + curEnergy * 0.28 + curVoice * 0.22);
-      rotY += dt * (0.20 + curEnergy * 0.14 + curVoice * 0.10);
+      // Monotonically integrate flow time, orbital rotation, and wave phase (zero angular whiplash)
+      simTime += dt * (0.48 + curListen * 0.18 + curThink * 0.42 + curSpeak * 0.34 + curVoice * 0.25);
+      rotY += dt * (0.16 + curListen * 0.10 + curThink * 0.52 + curSpeak * 0.24 + curVoice * 0.14);
+      wavePhase += dt * (0.9 + curListen * 1.1 + curThink * 2.1 + curSpeak * 1.8 + curVoice * 1.4);
 
       // Internal orbiting light position
       const lampX = Math.cos(simTime * 0.65) * 0.42;
@@ -811,7 +883,13 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform3fv(uBack.backing, curBacking);
       gl.uniform3fv(uBack.core, curCore);
+      gl.uniform3fv(uBack.vein, curVein);
       gl.uniform1f(uBack.energy, curEnergy);
+      gl.uniform1f(uBack.voice, curVoice);
+      gl.uniform1f(uBack.listen, curListen);
+      gl.uniform1f(uBack.think, curThink);
+      gl.uniform1f(uBack.speak, curSpeak);
+      gl.uniform1f(uBack.wavePhase, wavePhase);
       gl.uniform1f(uBack.pulse, pulseVal);
       gl.bindVertexArray(backingVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -824,6 +902,10 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(uGas.dpr, dpr);
       gl.uniform1f(uGas.energy, curEnergy);
       gl.uniform1f(uGas.voice, curVoice);
+      gl.uniform1f(uGas.listen, curListen);
+      gl.uniform1f(uGas.think, curThink);
+      gl.uniform1f(uGas.speak, curSpeak);
+      gl.uniform1f(uGas.wavePhase, wavePhase);
       gl.uniform1f(uGas.pulse, pulseVal);
       gl.uniform2f(uGas.pointer, curPtrX, curPtrY);
       gl.uniform3fv(uGas.core, curCore);
@@ -841,6 +923,10 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(uDust.dpr, dpr);
       gl.uniform1f(uDust.energy, curEnergy);
       gl.uniform1f(uDust.voice, curVoice);
+      gl.uniform1f(uDust.listen, curListen);
+      gl.uniform1f(uDust.think, curThink);
+      gl.uniform1f(uDust.speak, curSpeak);
+      gl.uniform1f(uDust.wavePhase, wavePhase);
       gl.uniform1f(uDust.muted, curMuted);
       gl.uniform1f(uDust.pulse, pulseVal);
       gl.uniform2f(uDust.pointer, curPtrX, curPtrY);

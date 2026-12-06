@@ -16,7 +16,7 @@ import { DustOrb } from "./DustOrb";
 import type { OrbLiveRefs } from "./DustOrb";
 import "./App.css";
 
-type OrbState = "idle" | "listening" | "speaking";
+type OrbState = "idle" | "listening" | "thinking" | "speaking";
 type ActiveEngine = GeminiLiveEngine | OpenAILiveEngine | ClaudeVoiceEngine;
 
 migrateAegisStorage();
@@ -234,8 +234,16 @@ export default function App() {
     const provider = (THEMES[themeIndex] || THEMES[0]).id;
     const callbacks = {
       onStatus: (status: any, detail?: string) => {
+        const d = (detail || "").toLowerCase();
+        const isThinkingDetail =
+          d.includes("thinking") ||
+          d.includes("connecting") ||
+          d.includes("searching") ||
+          d.includes("running") ||
+          d.includes("processing");
         if (status === "speaking") setOrbState("speaking");
-        else if (status === "listening" || status === "connecting") setOrbState("listening");
+        else if (status === "connecting" || isThinkingDetail) setOrbState("thinking");
+        else if (status === "listening") setOrbState("listening");
         else setOrbState("idle");
         if (detail) {
           setStatusNote(detail);
@@ -243,7 +251,7 @@ export default function App() {
         }
       },
       onAudioLevel: (lvl: number) => {
-        stateRef.current.audioLevel = stateRef.current.audioLevel * 0.8 + lvl * 0.2;
+        stateRef.current.audioLevel = stateRef.current.audioLevel * 0.68 + lvl * 0.32;
       },
     };
 
