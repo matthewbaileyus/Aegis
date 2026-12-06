@@ -46,9 +46,9 @@
 
 | Platform | Recommended Installer | Alternative |
 | --- | --- | --- |
-| **Windows 10 / 11 (64-bit)** | [**`Aegis_0.1.5_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_x64-setup.exe) | [`Aegis_0.1.5_x64_en-US.msi`](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_x64_en-US.msi) |
-| **macOS Apple Silicon (M1–M4)** | [**`Aegis_0.1.5_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_aarch64.dmg) | — |
-| **macOS Intel (x64)** | [**`Aegis_0.1.5_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.5/Aegis_0.1.5_x64.dmg) | — |
+| **Windows 10 / 11 (64-bit)** | [**`Aegis_0.1.6_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.6/Aegis_0.1.6_x64-setup.exe) | [`Aegis_0.1.6_x64_en-US.msi`](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.6/Aegis_0.1.6_x64_en-US.msi) |
+| **macOS Apple Silicon (M1–M4)** | [**`Aegis_0.1.6_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.6/Aegis_0.1.6_aarch64.dmg) | — |
+| **macOS Intel (x64)** | [**`Aegis_0.1.6_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.6/Aegis_0.1.6_x64.dmg) | — |
 
 > **First launch (unsigned open-source build):**  
 > • **Windows:** If SmartScreen appears, click **More info → Run anyway**.  

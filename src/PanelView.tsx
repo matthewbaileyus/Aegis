@@ -284,6 +284,62 @@ export function PanelView({ panel }: { panel: string }) {
   const [autostart, setAutostart] = useState(false);
   const [systemAec, setSystemAec] = useState<boolean>(() => isSystemAecEnabled());
   const [autoPauseMedia, setAutoPauseMedia] = useState<boolean>(() => isAutoPauseMediaEnabled());
+  const [updateInfo, setUpdateInfo] = useState<{
+    updateAvailable: boolean;
+    currentVersion: string;
+    latestVersion: string;
+    downloadUrl: string | null;
+    assetName: string | null;
+    htmlUrl: string;
+  } | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateInstalling, setUpdateInstalling] = useState(false);
+
+  const runUpdateCheck = async (silent = false) => {
+    setUpdateChecking(true);
+    try {
+      const info = await invoke<{
+        updateAvailable: boolean;
+        currentVersion: string;
+        latestVersion: string;
+        downloadUrl: string | null;
+        assetName: string | null;
+        htmlUrl: string;
+      }>("check_for_updates");
+      setUpdateInfo(info);
+      if (!silent) {
+        setSavedMsg(
+          info.updateAvailable
+            ? `Update v${info.latestVersion} available!`
+            : `Aegis v${info.currentVersion} is up to date`
+        );
+        setTimeout(() => setSavedMsg(""), 3000);
+      }
+    } catch (err) {
+      if (!silent) {
+        setSavedMsg("Update check failed: " + String(err).slice(0, 50));
+        setTimeout(() => setSavedMsg(""), 3000);
+      }
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const installUpdate = async () => {
+    if (!updateInfo?.downloadUrl || !updateInfo.assetName || updateInstalling) return;
+    setUpdateInstalling(true);
+    setSavedMsg(`Downloading ${updateInfo.assetName}...`);
+    try {
+      const msg = await invoke<string>("install_latest_update", {
+        downloadUrl: updateInfo.downloadUrl,
+        assetName: updateInfo.assetName,
+      });
+      setSavedMsg(msg);
+    } catch (err) {
+      setSavedMsg("Update error: " + String(err).slice(0, 60));
+      setUpdateInstalling(false);
+    }
+  };
 
   useEffect(() => {
     if (panel !== "dashboard") return;
@@ -297,6 +353,7 @@ export function PanelView({ panel }: { panel: string }) {
     invoke<boolean>("get_autostart_enabled")
       .then((enabled) => setAutostart(Boolean(enabled)))
       .catch(() => {});
+    void runUpdateCheck(true);
   }, [panel]);
 
   const th = THEMES[activeTheme] || THEMES[0];
@@ -506,6 +563,30 @@ export function PanelView({ panel }: { panel: string }) {
             <button aria-pressed={tab === "transcript"} onClick={() => setTab("transcript")}>Transcript</button>
             <button aria-pressed={tab === "settings"} onClick={() => setTab("settings")}>Settings</button>
           </nav>
+        )}
+
+        {panel === "dashboard" && updateInfo?.updateAvailable && (
+          <div style={{
+            position: "relative", zIndex: 3, margin: "10px 16px 0", padding: "9px 12px",
+            borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
+            background: `linear-gradient(135deg, rgba(${th.rgb}, 0.2), rgba(7, 16, 34, 0.85))`,
+            border: `1px solid ${th.accent}`,
+            boxShadow: `0 0 18px rgba(${th.rgb}, 0.28)`
+          }}>
+            <div style={{ fontSize: 11.5, color: "#eef7ff" }}>
+              <strong style={{ color: th.accent }}>Update Available: v{updateInfo.latestVersion}</strong>
+              <span style={{ color: "rgba(186, 214, 242, 0.8)", marginLeft: 8 }}>Current: v{updateInfo.currentVersion}</span>
+            </div>
+            <button
+              type="button"
+              className="hud-btn-primary"
+              disabled={updateInstalling || !updateInfo.downloadUrl}
+              onClick={() => { void installUpdate(); }}
+              style={{ width: "auto", padding: "5px 12px", fontSize: 10.5 }}
+            >
+              {updateInstalling ? "Downloading..." : "Download & Install"}
+            </button>
+          </div>
         )}
 
         <div className="hud-body">
@@ -963,6 +1044,39 @@ export function PanelView({ panel }: { panel: string }) {
                       }
                     }}
                   >{autostart ? "ON" : "OFF"}</button>
+                </div>
+                <div className="hud-row">
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: "#eef7ff" }}>
+                      Software Updates {updateInfo ? `(v${updateInfo.currentVersion})` : ""}
+                    </div>
+                    <div className="hud-section-sub">
+                      {updateInfo?.updateAvailable
+                        ? `v${updateInfo.latestVersion} ready to install`
+                        : "Checks GitHub Releases automatically"}
+                    </div>
+                  </div>
+                  {updateInfo?.updateAvailable && updateInfo.downloadUrl ? (
+                    <button
+                      type="button"
+                      className="hud-btn-primary"
+                      disabled={updateInstalling}
+                      onClick={() => { void installUpdate(); }}
+                      style={{ width: "auto", padding: "5px 11px", fontSize: 10.5 }}
+                    >
+                      {updateInstalling ? "Downloading..." : `Install v${updateInfo.latestVersion}`}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="hud-btn-ghost"
+                      disabled={updateChecking}
+                      onClick={() => { void runUpdateCheck(false); }}
+                      style={{ padding: "5px 10px", fontSize: 10.5 }}
+                    >
+                      {updateChecking ? "Checking..." : "Check Now"}
+                    </button>
+                  )}
                 </div>
                 <button type="button" className="hud-btn-primary" onClick={saveKeys} style={{ marginTop: 4 }}>
                   Save Configuration

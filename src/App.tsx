@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { getCurrentWindow, currentMonitor, PhysicalPosition } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { emit, listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { serveOverview } from "./sessionOverview";
 import type { GeminiLiveEngine, UploadAttachment } from "./geminiLive";
@@ -237,6 +238,21 @@ function OrbApp() {
       uFiles.then((u) => u());
       stopOverview();
     };
+  }, []);
+
+  // Silent background check for newer GitHub releases 8s after launch
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      invoke<{ updateAvailable: boolean; latestVersion: string }>("check_for_updates")
+        .then((info) => {
+          if (info?.updateAvailable) {
+            setStatusNote(`Update v${info.latestVersion} ready — open Dashboard`);
+            setTimeout(() => setStatusNote((cur) => (cur.includes("Update v") ? "" : cur)), 6000);
+          }
+        })
+        .catch(() => {});
+    }, 8000);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {

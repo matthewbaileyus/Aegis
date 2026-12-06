@@ -1,5 +1,6 @@
 mod aec;
 mod mcp;
+mod updater;
 
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
 use std::path::Path;
@@ -1786,7 +1787,9 @@ pub fn run() {
             secret_set,
             secret_delete,
             aec::aec_start,
-            aec::aec_stop
+            aec::aec_stop,
+            updater::check_for_updates,
+            updater::install_latest_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
