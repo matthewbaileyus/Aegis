@@ -1,6 +1,6 @@
 [package]
 name = "aegis"
-version = "0.1.3"
+version = "0.1.4"
 description = "Aegis Desktop AI Assistant"
 authors = ["you"]
 edition = "2024"

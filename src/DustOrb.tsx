@@ -195,6 +195,7 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aRand; // x=size, y=phase, z=colorMix
 
 uniform float uTime;
+uniform float uRotY;
 uniform float uDpr;
 uniform float uEnergy;
 uniform float uVoice;
@@ -205,15 +206,14 @@ out float vAlpha;
 out float vColorMix;
 
 void main() {
-  float t = uTime * (0.45 + uEnergy * 0.55);
-  float angY = t * 0.55 + aRand.y * 0.4;
-  float angX = sin(t * 0.35 + aRand.y) * 0.35;
+  float angY = uRotY * 0.72 + aRand.y * 0.4;
+  float angX = sin(uTime * 0.24 + aRand.y) * 0.26;
 
   float cy = cos(angY), sy = sin(angY);
   float cx = cos(angX), sx = sin(angX);
 
   vec3 p = aPos;
-  float breathe = 1.0 + sin(uTime * 1.6 + aRand.y * 6.2831) * 0.06 + uVoice * 0.16 + uPulse * 0.18;
+  float breathe = 1.0 + sin(uTime * 1.05 + aRand.y * 6.2831) * 0.04 + uVoice * 0.065 + uPulse * 0.09;
   p *= breathe;
 
   // Rotate in 3D
@@ -221,7 +221,7 @@ void main() {
   vec3 r2 = vec3(r1.x, r1.y * cx - r1.z * sx, r1.y * sx + r1.z * cx);
 
   // Gentle hover attraction
-  r2.xy += uPointer * 0.035;
+  r2.xy += uPointer * 0.024;
 
   // Perspective camera at z = 5.4, fov ~ 34 deg
   float camZ = 5.4;
@@ -230,10 +230,10 @@ void main() {
   vec2 ndc = (r2.xy * f) / z;
 
   gl_Position = vec4(ndc, 0.0, 1.0);
-  gl_PointSize = (18.0 + aRand.x * 24.0) * (1.0 + uVoice * 0.25) * uDpr * (4.8 / z);
+  gl_PointSize = (18.0 + aRand.x * 24.0) * (1.0 + uVoice * 0.14) * uDpr * (4.8 / z);
 
   float depthFade = smoothstep(-0.75, 0.75, r2.z);
-  vAlpha = (0.042 + uEnergy * 0.028 + uVoice * 0.035) * (0.55 + 0.45 * depthFade);
+  vAlpha = (0.044 + uEnergy * 0.022 + uVoice * 0.028) * (0.55 + 0.45 * depthFade);
   vColorMix = aRand.z;
 }
 `;
@@ -276,9 +276,10 @@ layout(location = 2) in float aSpark; // 0..1 glitter/vein selector
 
 uniform sampler3D uNoise;
 uniform float uTime;
+uniform float uRotY;
 uniform float uDpr;
 uniform float uEnergy;    // 0=rest, 0.5=listen, 1.0=speak
-uniform float uVoice;     // live audioLevel 0..1
+uniform float uVoice;     // smoothed audioLevel 0..1
 uniform float uMuted;     // 0..1
 uniform float uPulse;     // 0..1 radial shockwave
 uniform vec2 uPointer;    // hover stir -1..1
@@ -297,43 +298,44 @@ void main() {
   float phase = aMeta.w;
   float region = aMeta.y;
 
-  // Base unit normal rotated slowly around Y and X
-  float speed = 0.26 + uEnergy * 0.34 + uVoice * 0.25;
-  float rotY = t * speed;
-  float rotX = sin(t * 0.22) * 0.32 + uPointer.y * 0.18;
-  float rotZ = uPointer.x * -0.14;
+  // Smoothly integrated orbital rotation (never rewinds or jerks when voice changes)
+  float rotY = uRotY;
+  float rotX = sin(t * 0.18) * 0.26 + uPointer.y * 0.12;
+  float rotZ = uPointer.x * -0.09;
 
   float cy = cos(rotY), sy = sin(rotY);
   float cx = cos(rotX), sx = sin(rotX);
 
   vec3 n = aDir;
-  // Sample 3D procedural noise twice for folded harmonic ribbons
-  vec3 flow = vec3(t * 0.045, -t * 0.032, t * 0.038);
-  vec4 n1 = textureLod(uNoise, n * 0.65 + flow, 0.0);
-  vec4 n2 = textureLod(uNoise, n * 1.35 - flow * 1.4 + vec3(0.31, 0.17, 0.43), 0.0);
+  // Sample 3D procedural noise twice for serene folded harmonic ribbons
+  vec3 flow = vec3(t * 0.028, -t * 0.02, t * 0.024);
+  vec4 n1 = textureLod(uNoise, n * 0.62 + flow, 0.0);
+  vec4 n2 = textureLod(uNoise, n * 1.25 - flow * 1.2 + vec3(0.31, 0.17, 0.43), 0.0);
 
-  // Folded harmonic shell displacement (creates ribbon-like creases)
-  float harmonic = sin(n.x * 5.2 + t * 1.15 + n1.r * 3.2)
-                 * cos(n.y * 4.6 - t * 0.92 + n2.r * 2.8)
-                 + sin(n.z * 6.0 + t * 0.85) * 0.45;
+  // Calm harmonic shell displacement (fluid ribbons instead of jittery spikes)
+  float harmonic = sin(n.x * 4.4 + t * 0.68 + n1.r * 2.6)
+                 * cos(n.y * 4.0 - t * 0.56 + n2.r * 2.2)
+                 + sin(n.z * 4.8 + t * 0.52) * 0.36;
 
   float amp = (region < 0.5)
-    ? (0.085 + uEnergy * 0.04 + uVoice * 0.11)
+    ? (0.068 + uEnergy * 0.026 + uVoice * 0.048)
     : (region < 1.5)
-      ? (0.065 + uEnergy * 0.03 + uVoice * 0.08)
-      : (0.045 + uEnergy * 0.035 + uVoice * 0.075);
+      ? (0.052 + uEnergy * 0.02 + uVoice * 0.036)
+      : (0.038 + uEnergy * 0.022 + uVoice * 0.032);
 
-  // Radial pulse shockwave on double-click / state burst
-  float wave = sin(aMeta.x * 9.0 - uPulse * 6.2831) * uPulse * 0.095;
+  // Smooth breathing expansion on voice + gentle radial pulse on model switch
+  float smoothPulse = uPulse * uPulse * (3.0 - 2.0 * uPulse);
+  float wave = sin(aMeta.x * 6.5 - smoothPulse * 5.2) * smoothPulse * 0.055;
+  float voiceBreath = uVoice * 0.032;
 
-  float r = aMeta.x + harmonic * amp + (n1.r - 0.5) * 0.09 + wave;
+  float r = aMeta.x + harmonic * amp + (n1.r - 0.5) * 0.07 + wave + voiceBreath;
   // Clamp tightly so particles stay inside the 5 orbiting moons (<= 0.84 world units)
   r = clamp(r, 0.22, 0.835);
 
-  // Curl-like tangential swirl along the shell surface
+  // Gentle curl-like tangential swirl along the shell surface
   vec3 curl = (n1.gba - 0.5) * 2.0;
   vec3 tangent = curl - n * dot(curl, n);
-  vec3 pos = n * r + tangent * (0.06 + uEnergy * 0.045 + uVoice * 0.06);
+  vec3 pos = n * r + tangent * (0.045 + uEnergy * 0.028 + uVoice * 0.03);
 
   // Apply 3D orbital rotation
   vec3 r1 = vec3(pos.x * cy - pos.z * sy, pos.y, pos.x * sy + pos.z * cy);
@@ -344,7 +346,7 @@ void main() {
   // Subtle hover stirring near pointer
   vec2 toPtr = p.xy - uPointer * 0.45;
   float ptrDist = length(toPtr);
-  float stir = exp(-ptrDist * ptrDist * 5.0) * 0.04;
+  float stir = exp(-ptrDist * ptrDist * 5.0) * 0.024;
   p.xy += vec2(-toPtr.y, toPtr.x) * stir;
 
   // Perspective projection (camera at z = 5.4, fov = 34 deg)
@@ -363,14 +365,14 @@ void main() {
   float lampDist = length(toLamp);
   float lampAtten = 1.0 / (0.35 + lampDist * lampDist * 2.1);
   float rim = pow(max(0.0001, 1.0 - abs(normalize(p).z)), 1.6);
-  vLamp = clamp(lampAtten * 0.95 + rim * 0.22, 0.0, 1.0);
+  vLamp = clamp(lampAtten * 0.95 + rim * 0.24 + uVoice * 0.14, 0.0, 1.0);
 
   // Animated glowing energy veins across the folded harmonic creases
-  float channel = abs(sin((n1.r * 3.8 + n2.r * 2.4 + harmonic * 0.6) * 3.14159 - t * 0.9));
-  vVein = pow(max(0.0001, clamp(1.0 - channel, 0.0, 1.0)), 5.0) * (0.65 + uEnergy * 0.55 + uVoice * 0.95);
+  float channel = abs(sin((n1.r * 3.6 + n2.r * 2.2 + harmonic * 0.55) * 3.14159 - t * 0.58));
+  vVein = pow(max(0.0001, clamp(1.0 - channel, 0.0, 1.0)), 5.0) * (0.62 + uEnergy * 0.42 + uVoice * 0.72);
 
-  // Twinkle for fine glitter specks
-  vTwinkle = 0.55 + 0.45 * sin(t * (3.6 + aSpark * 5.0) + phase * 6.2831);
+  // Calm shimmer for fine glitter specks
+  vTwinkle = 0.62 + 0.38 * sin(t * (1.45 + aSpark * 2.1) + phase * 6.2831);
   vSpark = aSpark;
   vRegion = region;
 
@@ -485,8 +487,8 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
         const st = liveRef.current;
         const pal = PALETTES[st.themeIndex] || PALETTES[0];
         const activeMode = st.micMuted ? "idle" : st.orbState;
-        const speed = activeMode === "speaking" ? 1.9 : activeMode === "listening" ? 1.25 : 0.55;
-        t += 0.022 * speed;
+        const speed = activeMode === "speaking" ? 0.95 : activeMode === "listening" ? 0.72 : 0.45;
+        t += dt * speed;
 
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -509,9 +511,9 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
         const fov = 220;
         for (let i = 0; i < FALLBACK_PARTICLES.length; i++) {
           const p = FALLBACK_PARTICLES[i];
-          const liveBoost = st.audioLevel * 18;
-          const waveAmp = (activeMode === "speaking" ? 5.5 : activeMode === "listening" ? 3.0 : 1.2) + liveBoost;
-          const ripple = Math.sin(p.phi * 3.5 + t * 2.8 + p.phase) * Math.cos(p.theta * 2.0 - t * 2.1) * waveAmp;
+          const liveBoost = Math.min(1, st.audioLevel) * 6.5;
+          const waveAmp = (activeMode === "speaking" ? 2.8 : activeMode === "listening" ? 1.8 : 0.9) + liveBoost;
+          const ripple = Math.sin(p.phi * 3.0 + t * 1.6 + p.phase) * Math.cos(p.theta * 1.8 - t * 1.2) * waveAmp;
           const r = baseR * p.drift + ripple;
           const x0 = r * Math.sin(p.phi) * Math.cos(p.theta);
           const y0 = r * Math.cos(p.phi);
@@ -672,6 +674,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     };
     const uGas = {
       time: gl.getUniformLocation(gasProg, "uTime"),
+      rotY: gl.getUniformLocation(gasProg, "uRotY"),
       dpr: gl.getUniformLocation(gasProg, "uDpr"),
       energy: gl.getUniformLocation(gasProg, "uEnergy"),
       voice: gl.getUniformLocation(gasProg, "uVoice"),
@@ -683,6 +686,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     const uDust = {
       noise: gl.getUniformLocation(dustProg, "uNoise"),
       time: gl.getUniformLocation(dustProg, "uTime"),
+      rotY: gl.getUniformLocation(dustProg, "uRotY"),
       dpr: gl.getUniformLocation(dustProg, "uDpr"),
       energy: gl.getUniformLocation(dustProg, "uEnergy"),
       voice: gl.getUniformLocation(dustProg, "uVoice"),
@@ -706,7 +710,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     const curCore: [number, number, number] = [...initPal.core];
     const curGlitter: [number, number, number] = [...initPal.glitter];
 
-    let curEnergy = 0.45;
+    let curEnergy = 0.35;
     let curVoice = 0;
     let curMuted = 0;
     let curPtrX = 0;
@@ -714,6 +718,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     let pulseVal = 0;
     let lastPulseTrigger = liveRef.current.pulseTrigger;
     let simTime = 0;
+    let rotY = 0;
     let lastNow = performance.now();
     let frameParity = 0;
     let rafId = 0;
@@ -742,23 +747,32 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
         lastPulseTrigger = st.pulseTrigger;
         pulseVal = 1.0;
       }
-      pulseVal = Math.max(0, pulseVal - dt * 1.8);
+      pulseVal = Math.max(0, pulseVal - dt * 0.95);
 
       const targetMuted = st.micMuted ? 1.0 : 0.0;
       const targetEnergy = st.micMuted
         ? 0.08
         : st.orbState === "speaking"
-          ? 1.0
+          ? 0.85
           : st.orbState === "listening"
-            ? 0.52
-            : 0.18;
+            ? 0.44
+            : 0.16;
 
-      const smooth = Math.min(1, dt * 6.0);
-      curEnergy += (targetEnergy - curEnergy) * smooth;
-      curMuted += (targetMuted - curMuted) * smooth;
-      curVoice += (Math.min(1, st.audioLevel * 1.45) - curVoice) * Math.min(1, dt * 12.0);
-      curPtrX += ((st.hovering ? st.pointerX : 0) - curPtrX) * smooth;
-      curPtrY += ((st.hovering ? st.pointerY : 0) - curPtrY) * smooth;
+      // Calm, liquid smoothing — prevents abrupt jumps or spastic jitter
+      const stateSmooth = 1 - Math.exp(-dt * 2.4);
+      const ptrSmooth = 1 - Math.exp(-dt * 3.5);
+      const colorSmooth = 1 - Math.exp(-dt * 3.0);
+
+      curEnergy += (targetEnergy - curEnergy) * stateSmooth;
+      curMuted += (targetMuted - curMuted) * stateSmooth;
+
+      // Asymmetric voice envelope: gentle attack, velvety slow release
+      const rawVoice = Math.min(1, Math.pow(Math.max(0, st.audioLevel), 0.78) * 0.92);
+      const voiceRate = rawVoice > curVoice ? 3.8 : 1.75;
+      curVoice += (rawVoice - curVoice) * (1 - Math.exp(-dt * voiceRate));
+
+      curPtrX += ((st.hovering ? st.pointerX : 0) - curPtrX) * ptrSmooth;
+      curPtrY += ((st.hovering ? st.pointerY : 0) - curPtrY) * ptrSmooth;
 
       const pal = PALETTES[st.themeIndex] || PALETTES[0];
       const mutedMix = curMuted * 0.48;
@@ -773,19 +787,21 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
         pal.core[2] * (1 - mutedMix) + MUTED_ACCENT[2] * mutedMix,
       ];
 
-      lerp3(curBacking, pal.backing, smooth);
-      lerp3(curDustDark, pal.dustDark, smooth);
-      lerp3(curDustLit, pal.dustLit, smooth);
-      lerp3(curVein, targetVein, smooth);
-      lerp3(curCore, targetCore, smooth);
-      lerp3(curGlitter, pal.glitter, smooth);
+      lerp3(curBacking, pal.backing, colorSmooth);
+      lerp3(curDustDark, pal.dustDark, colorSmooth);
+      lerp3(curDustLit, pal.dustLit, colorSmooth);
+      lerp3(curVein, targetVein, colorSmooth);
+      lerp3(curCore, targetCore, colorSmooth);
+      lerp3(curGlitter, pal.glitter, colorSmooth);
 
-      simTime += dt * (0.7 + curEnergy * 0.65 + curVoice * 0.55);
+      // Monotonically integrate flow time & orbital rotation (zero angular whiplash)
+      simTime += dt * (0.58 + curEnergy * 0.28 + curVoice * 0.22);
+      rotY += dt * (0.20 + curEnergy * 0.14 + curVoice * 0.10);
 
       // Internal orbiting light position
-      const lampX = Math.cos(simTime * 0.85) * 0.42;
-      const lampY = Math.sin(simTime * 0.62) * 0.34;
-      const lampZ = Math.sin(simTime * 0.85) * 0.42 + 0.15;
+      const lampX = Math.cos(simTime * 0.65) * 0.42;
+      const lampY = Math.sin(simTime * 0.48) * 0.34;
+      const lampZ = Math.sin(simTime * 0.65) * 0.42 + 0.15;
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -804,6 +820,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.useProgram(gasProg);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1f(uGas.time, simTime);
+      gl.uniform1f(uGas.rotY, rotY);
       gl.uniform1f(uGas.dpr, dpr);
       gl.uniform1f(uGas.energy, curEnergy);
       gl.uniform1f(uGas.voice, curVoice);
@@ -820,6 +837,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.bindTexture(gl.TEXTURE_3D, noiseTex);
       gl.uniform1i(uDust.noise, 0);
       gl.uniform1f(uDust.time, simTime);
+      gl.uniform1f(uDust.rotY, rotY);
       gl.uniform1f(uDust.dpr, dpr);
       gl.uniform1f(uDust.energy, curEnergy);
       gl.uniform1f(uDust.voice, curVoice);

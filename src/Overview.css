@@ -1,26 +1,227 @@
-.session-nav { display:flex; gap:4px; padding:6px 16px; border-bottom:1px solid #303b50; }
-.session-nav button,.session-card button { color:#d9e6f7; font:inherit; background:#1b2739; border:1px solid #40516b; border-radius:6px; cursor:pointer; padding:5px 11px; }
-.session-nav button { border-color:transparent; background:transparent; font-weight:600; }
-.session-nav button[aria-pressed=true] { background:#243249; border-color:#445a78; color:#fff; }
-.session-overview { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:12px; font:14px/1.45 "Segoe UI",sans-serif; }
-.session-card { min-width:0; background:#101929; border:1px solid #2c394e; border-radius:12px; padding:14px 16px; }
-.session-card h2 { margin:0 0 8px; font-size:15px; }
-.session-card h3,.session-card dt,.session-card p,.session-card small { font-size:12px; font-weight:400; color:#b7c4d6; }
-.session-card h3,.session-card p { margin:4px 0; }
-.session-card dl { margin:0; }
-.session-card dd { margin:0 0 6px; overflow-wrap:anywhere; font-weight:600; }
-.session-live,.session-files { grid-column:1/-1; }
-.session-live { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:8px; }
-.session-live dl { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px 22px; }
-.session-status { color:#a4e8d4; font-size:20px; }
-.session-card meter { width:100%; height:15px; }
-.session-card ol { list-style:none; margin:0; padding:0; }
-.session-card li { display:flex; gap:9px; padding:4px 0; overflow-wrap:anywhere; }
-.session-card time,.session-file small { color:#a6b6cc; font-size:12px; white-space:nowrap; }
-.session-files header,.session-file { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.session-file { padding:7px 0; border-top:1px solid #2b3648; }
-.session-file div { flex:1; min-width:0; overflow-wrap:anywhere; }
-.session-file small { display:block; text-transform:capitalize; }
-.session-overview .reply-preview { inset:12% 12%; box-shadow:0 6px 36px #000b; }
-@media(max-width:540px){.session-overview,.session-settings {grid-template-columns:minmax(0,1fr)!important;} .session-card{padding:12px;} }
+/* Overview & Telemetry Cards — JARVIS Glowing Glass HUD */
 
+.session-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+  font: 13px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.session-card {
+  position: relative;
+  min-width: 0;
+  background: linear-gradient(155deg, rgba(13, 27, 50, 0.56), rgba(6, 14, 28, 0.68));
+  border: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.26);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.1) inset,
+    0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.session-card:hover {
+  border-color: rgba(var(--hud-rgb, 56, 189, 248), 0.46);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 0 20px rgba(var(--hud-rgb, 56, 189, 248), 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.34);
+}
+
+.session-card button {
+  color: #e2f3ff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(var(--hud-rgb, 56, 189, 248), 0.12);
+  border: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.38);
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 5px 11px;
+  transition: all 0.18s ease;
+}
+
+.session-card button:hover {
+  background: rgba(var(--hud-rgb, 56, 189, 248), 0.24);
+  border-color: var(--hud-accent, #38bdf8);
+  box-shadow: 0 0 12px rgba(var(--hud-rgb, 56, 189, 248), 0.3);
+}
+
+.session-card h2 {
+  margin: 0 0 8px;
+  font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hud-accent, #38bdf8);
+  text-shadow: 0 0 10px rgba(var(--hud-rgb, 56, 189, 248), 0.45);
+}
+
+.session-card h3,
+.session-card dt,
+.session-card p,
+.session-card small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: rgba(176, 206, 236, 0.78);
+}
+
+.session-card dt {
+  font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(154, 188, 222, 0.72);
+}
+
+.session-card h3,
+.session-card p {
+  margin: 4px 0;
+}
+
+.session-card dl {
+  margin: 0;
+}
+
+.session-card dd {
+  margin: 2px 0 8px;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  font-size: 13px;
+  color: #f0f9ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-live,
+.session-files {
+  grid-column: 1 / -1;
+}
+
+.session-live {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  background:
+    radial-gradient(circle at 12% 20%, rgba(var(--hud-rgb, 56, 189, 248), 0.16), transparent 55%),
+    linear-gradient(155deg, rgba(13, 27, 50, 0.62), rgba(6, 14, 28, 0.72));
+}
+
+.session-live dl {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.16);
+}
+
+.session-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 14px rgba(var(--hud-rgb, 56, 189, 248), 0.65);
+}
+
+.session-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--hud-accent, #38bdf8);
+  box-shadow: 0 0 10px var(--hud-accent, #38bdf8);
+}
+
+/* Segmented JARVIS Audio Level Meter */
+.hud-meter {
+  display: grid;
+  grid-template-columns: repeat(18, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+  height: 16px;
+  align-items: center;
+}
+
+.hud-meter-seg {
+  height: 100%;
+  border-radius: 3px;
+  background: rgba(var(--hud-rgb, 56, 189, 248), 0.12);
+  border: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.18);
+  transition: background 0.08s ease, box-shadow 0.08s ease;
+}
+
+.hud-meter-seg.lit {
+  background: var(--hud-accent, #38bdf8);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 8px rgba(var(--hud-rgb, 56, 189, 248), 0.8);
+}
+
+.session-card ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.session-card li {
+  display: flex;
+  gap: 10px;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.09);
+}
+.session-card li:last-child {
+  border-bottom: none;
+}
+
+.session-card time,
+.session-file small {
+  font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+  color: rgba(148, 188, 224, 0.72);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.session-files header,
+.session-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.session-file {
+  padding: 8px 0;
+  border-top: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.14);
+}
+
+.session-file div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.session-file small {
+  display: block;
+  text-transform: capitalize;
+}
+
+.session-overview .reply-preview {
+  inset: 10% 10%;
+  box-shadow: 0 0 36px rgba(var(--hud-rgb, 56, 189, 248), 0.28), 0 12px 44px rgba(0, 0, 0, 0.78);
+}
+
+@media (max-width: 540px) {
+  .session-overview,
+  .session-settings {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .session-card {
+    padding: 12px;
+  }
+}

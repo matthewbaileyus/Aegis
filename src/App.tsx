@@ -90,12 +90,13 @@ export default function App() {
   const ghostModeRef = useRef<boolean>(false);
   const liveEngineRef = useRef<ActiveEngine | null>(null);
 
-  const stateRef = useRef<OrbLiveRefs & { orbitAngle: number }>({
+  const stateRef = useRef<OrbLiveRefs & { orbitAngle: number; orbitR: number }>({
     themeIndex: Number(localStorage.getItem("aegis_theme") || "0"),
     micMuted: false,
     orbState: "listening",
     hovering: false,
     orbitAngle: -Math.PI / 2,
+    orbitR: 83,
     audioLevel: 0,
     ghostMode: false,
     pointerX: 0,
@@ -242,7 +243,7 @@ export default function App() {
         }
       },
       onAudioLevel: (lvl: number) => {
-        stateRef.current.audioLevel = stateRef.current.audioLevel * 0.65 + lvl * 0.35;
+        stateRef.current.audioLevel = stateRef.current.audioLevel * 0.8 + lvl * 0.2;
       },
     };
 
@@ -276,10 +277,12 @@ export default function App() {
     };
   }, [themeIndex]);
 
-  const updateMoonOrbits = () => {
-    const orbitR = stateRef.current.hovering ? 88 : 83;
+  const updateMoonOrbits = (dt: number) => {
+    const targetR = stateRef.current.hovering ? 88 : 83;
+    stateRef.current.orbitR += (targetR - stateRef.current.orbitR) * Math.min(1, dt * 7.5);
+    const orbitR = stateRef.current.orbitR;
     if (!stateRef.current.hovering) {
-      stateRef.current.orbitAngle += 0.0065;
+      stateRef.current.orbitAngle += dt * 0.28;
     }
     MOONS.forEach((_, idx) => {
       const el = moonRefs.current[idx];
@@ -444,15 +447,25 @@ export default function App() {
       {(hoveredMoon || statusNote) && (
         <div style={{
           position: "absolute", bottom: 4, left: "50%", transform: "translateX(-50%)",
-          padding: "4px 10px", borderRadius: 999, backgroundColor: "#0b1120",
-          border: `1.5px solid ${
+          padding: "4px 12px", borderRadius: 999,
+          background: "linear-gradient(155deg, rgba(8, 18, 36, 0.84), rgba(4, 10, 22, 0.88))",
+          backdropFilter: "blur(14px)",
+          border: `1px solid ${
             (hoveredMoon || statusNote).includes("Muted")
               ? "#ef4444"
               : (hoveredMoon || statusNote).includes("Screen Vision + Control ON")
               ? "#22c55e"
               : theme.accent
           }`,
-          color: "#ffffff", fontSize: 11, fontWeight: 600, fontFamily: "Segoe UI, sans-serif",
+          boxShadow: `0 0 14px ${
+            (hoveredMoon || statusNote).includes("Muted")
+              ? "rgba(239, 68, 68, 0.4)"
+              : (hoveredMoon || statusNote).includes("Screen Vision + Control ON")
+              ? "rgba(34, 197, 94, 0.4)"
+              : theme.accent + "55"
+          }, 0 1px 0 rgba(255,255,255,0.16) inset`,
+          color: "#f0f9ff", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em",
+          textTransform: "uppercase", fontFamily: "Segoe UI Variable, Segoe UI, sans-serif",
           whiteSpace: "nowrap", pointerEvents: "none", zIndex: 20
         }}>
           {hoveredMoon || statusNote}

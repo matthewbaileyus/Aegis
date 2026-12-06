@@ -15,7 +15,7 @@
   <p>
     <a href="https://matthewbaileyus.github.io/Aegis/"><strong>Website &amp; Downloads</strong></a>
     &nbsp;•&nbsp;
-    <a href="#quick-download-v013">Direct Installers</a>
+    <a href="#quick-download-v014">Direct Installers</a>
     &nbsp;•&nbsp;
     <a href="#api-key-setup-free--paid">API Key Setup</a>
     &nbsp;•&nbsp;
@@ -25,13 +25,13 @@
 
 ---
 
-## Quick Download (v0.1.3)
+## Quick Download (v0.1.4)
 
 | Platform | Recommended Installer | Alternative |
 | --- | --- | --- |
-| **Windows 10 / 11 (64-bit)** | [**Download `Aegis_0.1.3_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64-setup.exe) | [`Aegis_0.1.3_x64_en-US.msi`](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64_en-US.msi) |
-| **macOS Apple Silicon (M1 / M2 / M3 / M4)** | [**Download `Aegis_0.1.3_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_aarch64.dmg) | — |
-| **macOS Intel (x64)** | [**Download `Aegis_0.1.3_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64.dmg) | — |
+| **Windows 10 / 11 (64-bit)** | [**Download `Aegis_0.1.4_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64-setup.exe) | [`Aegis_0.1.4_x64_en-US.msi`](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64_en-US.msi) |
+| **macOS Apple Silicon (M1 / M2 / M3 / M4)** | [**Download `Aegis_0.1.4_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_aarch64.dmg) | — |
+| **macOS Intel (x64)** | [**Download `Aegis_0.1.4_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64.dmg) | — |
 
 > All installers are also archived on the [**GitHub Releases**](https://github.com/matthewbaileyus/Aegis/releases) page. See [Download & Installation](#download--installation) below for first-launch notes.
 
@@ -76,7 +76,7 @@
 Download directly from the table above or visit the [**Releases**](https://github.com/matthewbaileyus/Aegis/releases) page.
 
 ### Windows (Windows 10 / 11 — 64-bit)
-1. Download [**`Aegis_0.1.3_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64-setup.exe) *(recommended)* or [**`Aegis_0.1.3_x64_en-US.msi`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64_en-US.msi).
+1. Download [**`Aegis_0.1.4_x64-setup.exe`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64-setup.exe) *(recommended)* or [**`Aegis_0.1.4_x64_en-US.msi`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64_en-US.msi).
 2. Double-click the installer to run it.
    - *If Windows SmartScreen appears:* Click **More info → Run anyway** (standard for newly published unsigned open-source builds).
 3. Follow the quick setup wizard.
@@ -85,8 +85,8 @@ Download directly from the table above or visit the [**Releases**](https://githu
 
 ### macOS (macOS 11 Big Sur or newer)
 1. Download the matching `.dmg`:
-   - **Apple Silicon Macs (M1 / M2 / M3 / M4):** [**`Aegis_0.1.3_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_aarch64.dmg)
-   - **Intel Macs:** [**`Aegis_0.1.3_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.3/Aegis_0.1.3_x64.dmg)
+   - **Apple Silicon Macs (M1 / M2 / M3 / M4):** [**`Aegis_0.1.4_aarch64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_aarch64.dmg)
+   - **Intel Macs:** [**`Aegis_0.1.4_x64.dmg`**](https://github.com/matthewbaileyus/Aegis/releases/download/v0.1.4/Aegis_0.1.4_x64.dmg)
    - *(Tip: Click the Apple menu `` → **About This Mac** to check whether you have Apple Silicon or Intel.)*
 2. Double-click the downloaded `.dmg` file and drag **Aegis** into your **Applications** folder.
 3. **First launch (unsigned build):**

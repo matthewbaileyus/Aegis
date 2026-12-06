@@ -32,11 +32,25 @@ export function SessionOverview({ theme }: { theme: string }) {
     const timer = window.setInterval(poll, 250);
     return () => { window.clearInterval(timer); bus.close(); channel.current = null; };
   }, []);
-  if (!state) return <p role="status">Connecting to the orb…</p>;
+  if (!state) return <p role="status" style={{ color: "rgba(176, 206, 236, 0.8)", fontFamily: "Consolas, monospace", fontSize: 12 }}>ESTABLISHING TELEMETRY LINK…</p>;
+  const litSegments = Math.min(18, Math.round(Math.pow(Math.max(0, state.level), 0.72) * 18));
   return <div className="session-overview">
     <section className="session-card session-live">
-      <div><h2>Live status</h2><strong className="session-status">{labels[state.status]}</strong></div>
-      <div><h3>Microphone input</h3><meter aria-label="Microphone input" min={0} max={1} value={state.level} /></div>
+      <div>
+        <h2>Live Status</h2>
+        <strong className="session-status">
+          <span className="session-status-dot" aria-hidden="true" />
+          {labels[state.status]}
+        </strong>
+      </div>
+      <div>
+        <h3>Microphone Input</h3>
+        <div className="hud-meter" role="meter" aria-label="Microphone input" aria-valuemin={0} aria-valuemax={1} aria-valuenow={Number(state.level.toFixed(2))}>
+          {Array.from({ length: 18 }, (_, i) => (
+            <span key={i} className={`hud-meter-seg${i < litSegments ? " lit" : ""}`} />
+          ))}
+        </div>
+      </div>
       <dl><div><dt>Connected model</dt><dd>{state.model || "Disconnected"}</dd></div>
       {state.model && <div><dt>Voice</dt><dd>{state.voice}</dd></div>}
       <div><dt>Orb theme</dt><dd>{theme}</dd></div></dl>
@@ -87,19 +101,20 @@ export function TranscriptView({ accent }: { accent: string }) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [scrollKey]);
 
-  if (!state) return <p role="status">Connecting to Aegis…</p>;
+  if (!state) return <p role="status" style={{ color: "rgba(176, 206, 236, 0.8)", fontFamily: "Consolas, monospace", fontSize: 12 }}>SYNCING VOICE TRANSCRIPT…</p>;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, color: "#94a3b8", fontWeight: 700 }}>
+        <span className="hud-section-title">
           Live Conversation Transcript ({rows.length})
         </span>
         {rows.length > 0 && (
           <button
             type="button"
+            className="hud-btn-ghost"
             onClick={() => channel.current?.postMessage({ op: "clear_transcript" })}
-            style={{ padding: "4px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#111a2e", color: "#cbd5e1", fontSize: 11, cursor: "pointer" }}
+            style={{ padding: "4px 10px", fontSize: 10 }}
           >
             Clear
           </button>
@@ -107,8 +122,8 @@ export function TranscriptView({ accent }: { accent: string }) {
       </div>
 
       {rows.length === 0 ? (
-        <div style={{ padding: 24, borderRadius: 12, background: "#0e1526", border: "1px solid rgba(255,255,255,0.08)", color: "#94a3b8", textAlign: "center", fontSize: 12 }}>
-          Spoken replies and transcripts from this session will appear here with 1-click Copy.
+        <div className="hud-card" style={{ padding: 26, color: "rgba(176, 206, 236, 0.78)", textAlign: "center", fontSize: 12 }}>
+          Spoken replies and live transcripts from this session will appear here with 1-click Copy.
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -121,22 +136,27 @@ export function TranscriptView({ accent }: { accent: string }) {
                   alignSelf: isUser ? "flex-end" : "flex-start",
                   maxWidth: "84%",
                   minWidth: "42%",
-                  padding: "10px 13px",
+                  padding: "11px 14px",
                   borderRadius: isUser ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
-                  background: isUser ? "#17253d" : "#10182b",
-                  border: `1px solid ${isUser ? "rgba(148,163,184,0.25)" : accent + "55"}`,
+                  background: isUser
+                    ? "linear-gradient(155deg, rgba(28, 48, 78, 0.58), rgba(14, 26, 48, 0.72))"
+                    : "linear-gradient(155deg, rgba(var(--hud-rgb, 56, 189, 248), 0.14), rgba(7, 16, 32, 0.78))",
+                  border: `1px solid ${isUser ? "rgba(164, 198, 232, 0.28)" : accent + "66"}`,
+                  boxShadow: isUser
+                    ? "0 1px 0 rgba(255,255,255,0.08) inset, 0 6px 18px rgba(0,0,0,0.24)"
+                    : `0 1px 0 rgba(255,255,255,0.12) inset, 0 0 18px ${accent}1f, 0 6px 18px rgba(0,0,0,0.28)`,
                   display: "flex",
                   flexDirection: "column",
-                  gap: 5,
+                  gap: 6,
                   userSelect: "text",
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <strong style={{ fontSize: 10.5, color: isUser ? "#cbd5e1" : accent, textTransform: "uppercase", letterSpacing: 0.6 }}>
+                    <strong style={{ fontFamily: "Consolas, monospace", fontSize: 10.5, color: isUser ? "#dbeafe" : accent, textTransform: "uppercase", letterSpacing: 1 }}>
                       {isUser ? "You" : "Aegis"}
                     </strong>
-                    <time style={{ fontSize: 10, color: "#64748b" }}>{clock(row.time)}</time>
+                    <time style={{ fontFamily: "Consolas, monospace", fontSize: 10, color: "rgba(148, 188, 224, 0.7)" }}>{clock(row.time)}</time>
                   </div>
                   <button
                     type="button"
@@ -150,20 +170,22 @@ export function TranscriptView({ accent }: { accent: string }) {
                       setTimeout(() => setCopiedId((cur) => (cur === row.id ? null : cur)), 1500);
                     }}
                     style={{
-                      padding: "2px 8px",
-                      borderRadius: 6,
-                      border: "1px solid rgba(255,255,255,0.14)",
-                      background: copiedId === row.id ? "#22c55e" : "rgba(255,255,255,0.06)",
-                      color: copiedId === row.id ? "#04160b" : "#cbd5e1",
+                      padding: "2px 9px",
+                      borderRadius: 7,
+                      border: `1px solid ${copiedId === row.id ? "rgba(74,222,128,0.8)" : "rgba(var(--hud-rgb, 56, 189, 248), 0.35)"}`,
+                      background: copiedId === row.id ? "rgba(34,197,94,0.25)" : "rgba(var(--hud-rgb, 56, 189, 248), 0.1)",
+                      color: copiedId === row.id ? "#bbf7d0" : "#dbeafe",
                       fontSize: 10,
                       fontWeight: 700,
+                      letterSpacing: 0.5,
+                      textTransform: "uppercase",
                       cursor: "pointer",
                     }}
                   >
-                    {copiedId === row.id ? "Copied!" : "Copy"}
+                    {copiedId === row.id ? "Copied" : "Copy"}
                   </button>
                 </div>
-                <div style={{ fontSize: 13, lineHeight: 1.5, color: "#f1f5f9", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                <div style={{ fontSize: 13, lineHeight: 1.52, color: "#f0f9ff", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                   {row.text}
                 </div>
               </div>

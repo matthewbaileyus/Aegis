@@ -74,9 +74,20 @@
   50% { opacity: 1; }
   100% { transform: rotate(var(--ray-angle)) translateY(-25px) scaleY(1.2); opacity: 0; }
 }
-.reply-preview, .reply-error { position: absolute; z-index: 32; background: #121725; color: #edf2ff; }
-.reply-preview { inset: 12px; border-radius: 14px; border: 1px solid #77738b; padding: 12px; display: flex;
-  flex-direction: column; gap: 8px; font: 13px 'Segoe UI',sans-serif; overflow: auto; user-select: text; }
+.reply-preview, .reply-error {
+  position: absolute; z-index: 32;
+  background: linear-gradient(155deg, rgba(8, 18, 36, 0.92), rgba(5, 11, 23, 0.94));
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  color: #edf6ff;
+}
+.reply-preview {
+  inset: 12px; border-radius: 16px;
+  border: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.5);
+  box-shadow: 0 0 24px rgba(var(--hud-rgb, 56, 189, 248), 0.24), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
+  padding: 14px; display: flex;
+  flex-direction: column; gap: 10px; font: 13px 'Segoe UI Variable','Segoe UI',sans-serif; overflow: auto; user-select: text;
+}
 .reply-preview header { display: flex; align-items: center; gap: 6px; justify-content: space-between; overflow-wrap: anywhere; }
 .reply-preview img,.reply-preview video { object-fit: contain; min-height: 0; flex: 1; }
 .reply-preview audio { width: 100%; }

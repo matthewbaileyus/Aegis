@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -7,11 +8,12 @@ import type { McpToolInfo, UploadAttachment } from "./geminiLive";
 import { getCachedSecret, hydrateSecrets, saveSecret } from "./secrets";
 import { isSystemAecEnabled, setSystemAecEnabled } from "./aecMic";
 import { isAutoPauseMediaEnabled, setAutoPauseMediaEnabled } from "./mediaDuck";
+import "./PanelHud.css";
 
 export const THEMES = [
-  { id: "gemini", name: "Google Gemini", subtitle: "Gemini Live Voice + Chat", colors: ["#38bdf8", "#818cf8", "#c084fc", "#e0f2fe"], accent: "#38bdf8" },
-  { id: "claude", name: "Anthropic Claude", subtitle: "Claude Chat + Code", colors: ["#d97757", "#f59e0b", "#fbbf24", "#fef3c7"], accent: "#f59e0b" },
-  { id: "chatgpt", name: "OpenAI ChatGPT", subtitle: "Realtime Voice + Chat", colors: ["#10a37f", "#14b8a6", "#34d399", "#d1fae5"], accent: "#10a37f" },
+  { id: "gemini", name: "Google Gemini", subtitle: "Gemini Live Voice + Chat", colors: ["#38bdf8", "#818cf8", "#c084fc", "#e0f2fe"], accent: "#38bdf8", rgb: "56, 189, 248" },
+  { id: "claude", name: "Anthropic Claude", subtitle: "Claude Chat + Code", colors: ["#d97757", "#f59e0b", "#fbbf24", "#fef3c7"], accent: "#f59e0b", rgb: "245, 158, 11" },
+  { id: "chatgpt", name: "OpenAI ChatGPT", subtitle: "Realtime Voice + Chat", colors: ["#10a37f", "#14b8a6", "#34d399", "#d1fae5"], accent: "#10b981", rgb: "16, 185, 129" },
 ];
 
 const GEMINI_VOICES: [string, string][] = [
@@ -168,6 +170,7 @@ async function readFileAsAttachment(file: File): Promise<UploadAttachment> {
 export function PanelView({ panel }: { panel: string }) {
   const [activeTheme, setActiveTheme] = useState<number>(() => Number(localStorage.getItem("aegis_theme") || "0"));
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [dragOver, setDragOver] = useState(false);
   const [uploadNote, setUploadNote] = useState("");
   const [tab, setTab] = useState<"overview" | "transcript" | "settings">("overview");
   const [savedMsg, setSavedMsg] = useState("");
@@ -452,13 +455,19 @@ export function PanelView({ panel }: { panel: string }) {
   };
 
   const titles: Record<string, string> = {
-    upload: "Upload Files / Pics / Docs",
-    plugins: "Plug-ins & MCP",
-    dashboard: "Aegis Command Dashboard",
+    upload: "AEGIS // DATA UPLINK",
+    plugins: "AEGIS // MODULE MATRIX",
+    dashboard: "AEGIS // COMMAND HUD",
   };
 
+  const hudStyle = {
+    "--hud-accent": th.accent,
+    "--hud-rgb": th.rgb,
+    pointerEvents: dissolving ? "none" : "auto",
+  } as CSSProperties;
+
   return (
-    <div style={{ position: "relative", width: "100vw", height: "100vh", overflow: "hidden", background: "transparent" }}>
+    <div className="hud-viewport">
       <canvas
         ref={dustCanvasRef}
         style={{
@@ -466,532 +475,503 @@ export function PanelView({ panel }: { panel: string }) {
           pointerEvents: "none", zIndex: 99, display: dissolving ? "block" : "none"
         }}
       />
-      <div style={{
-        width: "100vw", height: "100vh", background: "#090d18", color: "#f8fafc",
-        borderRadius: 16, border: `1.5px solid ${th.accent}88`,
-        display: "flex", flexDirection: "column", overflow: "hidden", fontFamily: "Segoe UI, sans-serif",
-        boxSizing: "border-box",
-        pointerEvents: dissolving ? "none" : "auto"
-      }}>
-      <div
-        onMouseDown={(e) => { if (e.button === 0) getCurrentWindow().startDragging().catch(() => {}); }}
-        style={{
-          padding: "12px 16px", background: "#0f172a", borderBottom: "1px solid rgba(255,255,255,0.1)",
-          display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "grab"
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{
-            width: 10, height: 10, borderRadius: "50%",
-            background: th.accent,
-            boxShadow: `0 0 10px ${th.accent}`
-          }} />
-          <strong style={{ fontSize: 13 }}>{titles[panel] || "Panel"}</strong>
-        </div>
-        <button
-          type="button"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={dissolveAndClose}
-          style={{
-            background: "rgba(255,255,255,0.08)", border: "none", color: "#cbd5e1",
-            width: 26, height: 26, borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 700
-          }}
-        >×</button>
-      </div>
+      <div className="hud-shell" style={hudStyle}>
+        <span className="hud-corner tl" aria-hidden="true" />
+        <span className="hud-corner tr" aria-hidden="true" />
+        <span className="hud-corner bl" aria-hidden="true" />
+        <span className="hud-corner br" aria-hidden="true" />
+        <span className="hud-scanline" aria-hidden="true" />
 
-      {panel === "dashboard" && <nav className="session-nav" aria-label="Dashboard sections">
-        <button aria-pressed={tab === "overview"} onClick={() => setTab("overview")}>Overview</button>
-        <button aria-pressed={tab === "transcript"} onClick={() => setTab("transcript")}>Transcript</button>
-        <button aria-pressed={tab === "settings"} onClick={() => setTab("settings")}>Settings</button>
-      </nav>}
-      <div style={{ flex: 1, padding: 16, overflowY: "auto", fontSize: 13 }}>
-        {panel === "upload" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-            <label
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                addFiles(Array.from(e.dataTransfer.files || []));
-              }}
-              style={{ padding: selectedFiles.length > 0 ? 12 : 18, borderRadius: 12, border: `1.5px dashed ${th.accent}88`, textAlign: "center", background: "#0b1222", cursor: "pointer", display: "block" }}
-            >
-              <div style={{ fontSize: selectedFiles.length > 0 ? 16 : 22, fontWeight: 700, color: th.accent, lineHeight: 1 }}>+</div>
-              <div style={{ fontWeight: 600, marginTop: 4, fontSize: 12 }}>
-                {selectedFiles.length > 0 ? "Add More Files (Click or Drag & Drop)" : "Click or Drag Files, Pics, or Docs"}
-              </div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>Hold Ctrl/Shift to pick multiple at once</div>
-              <input type="file" multiple style={{ display: "none" }} onChange={(e) => {
-                addFiles(Array.from(e.target.files || []));
-                e.target.value = "";
-              }} />
-            </label>
-
-            {selectedFiles.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 110, overflowY: "auto" }}>
-                <div style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase" }}>Ready to Send ({selectedFiles.length})</div>
-                {selectedFiles.map((f, i) => (
-                  <div key={`${f.name}-${i}`} style={{ padding: "6px 10px", borderRadius: 8, background: "#111a2e", border: "1px solid rgba(255,255,255,0.08)", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                      style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: 14, fontWeight: 700, padding: 0 }}
-                    >×</button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <input
-              type="text"
-              value={uploadNote}
-              onChange={(e) => setUploadNote(e.target.value)}
-              placeholder={`Optional note for ${th.name}...`}
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: 12 }}
-            />
-
-            <button
-              type="button"
-              disabled={selectedFiles.length === 0}
-              onClick={async () => {
-                if (selectedFiles.length === 0) return;
-                const attachments = await Promise.all(selectedFiles.map(readFileAsAttachment));
-                await emit("files-sent", { attachments, note: uploadNote, model: th.name });
-                dissolveAndClose();
-              }}
-              style={{
-                padding: "10px 14px", borderRadius: 10, border: "none", fontWeight: 700,
-                cursor: selectedFiles.length === 0 ? "not-allowed" : "pointer",
-                background: selectedFiles.length === 0 ? "#1e293b" : th.accent,
-                color: selectedFiles.length === 0 ? "#64748b" : "#04101a",
-                boxShadow: selectedFiles.length === 0 ? "none" : `0 0 14px ${th.accent}66`
-              }}
-            >
-              {selectedFiles.length === 0 ? "Select a File First" : `Send ${selectedFiles.length} File${selectedFiles.length > 1 ? "s" : ""} to ${th.name}`}
-            </button>
+        <div
+          className="hud-header"
+          onMouseDown={(e) => { if (e.button === 0) getCurrentWindow().startDragging().catch(() => {}); }}
+        >
+          <div className="hud-title-group">
+            <span className="hud-arc-dot" aria-hidden="true" />
+            <strong className="hud-title">{titles[panel] || "AEGIS // HUD"}</strong>
+            <span className="hud-model-chip">{th.name.replace("Google ", "").replace("Anthropic ", "").replace("OpenAI ", "")}</span>
           </div>
+          <button
+            type="button"
+            className="hud-close"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={dissolveAndClose}
+            aria-label="Close panel"
+          >×</button>
+        </div>
+
+        {panel === "dashboard" && (
+          <nav className="hud-nav" aria-label="Dashboard sections">
+            <button aria-pressed={tab === "overview"} onClick={() => setTab("overview")}>Overview</button>
+            <button aria-pressed={tab === "transcript"} onClick={() => setTab("transcript")}>Transcript</button>
+            <button aria-pressed={tab === "settings"} onClick={() => setTab("settings")}>Settings</button>
+          </nav>
         )}
 
-        {panel === "plugins" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: th.accent }}>
-                Search &amp; Grounding
-              </div>
-              <div style={{ padding: "8px 11px", borderRadius: 10, background: "#111a2e", border: `1px solid ${th.accent}33`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                  <div style={{ width: 28, height: 28, borderRadius: 7, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <PluginLogo id="g-search" />
-                  </div>
-                  <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Google Search Grounding</span>
+        <div className="hud-body">
+          {panel === "upload" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <label
+                className={`hud-dropzone${selectedFiles.length > 0 ? " compact" : ""}${dragOver ? " dragover" : ""}`}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  addFiles(Array.from(e.dataTransfer.files || []));
+                }}
+              >
+                <div className="hud-reticle">+</div>
+                <div style={{ fontWeight: 700, fontSize: 12, letterSpacing: 0.4, color: "#eef7ff" }}>
+                  {selectedFiles.length > 0 ? "Add More Files (Click or Drop)" : "Drop Files, Images, or Docs"}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextEnabled = !googleSearchEnabled;
-                    setGoogleSearchEnabled(nextEnabled);
-                    localStorage.setItem("aegis_tool_g_search", nextEnabled ? "1" : "0");
-                    emit("google-search-changed", nextEnabled).catch(() => {});
-                  }}
-                  style={{
-                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, flexShrink: 0,
-                    background: googleSearchEnabled ? th.accent : "#334155", color: googleSearchEnabled ? "#04101a" : "#cbd5e1"
-                  }}
-                >{googleSearchEnabled ? "ON" : "OFF"}</button>
-              </div>
-            </div>
+                <div style={{ fontSize: 10.5, color: "rgba(164, 196, 228, 0.72)", marginTop: 3 }}>
+                  Hold Ctrl / Shift to queue multiple items
+                </div>
+                <input type="file" multiple style={{ display: "none" }} onChange={(e) => {
+                  addFiles(Array.from(e.target.files || []));
+                  e.target.value = "";
+                }} />
+              </label>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div>
-                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "#94a3b8" }}>
-                  Developer &amp; Desktop Plug-ins
-                </div>
-                <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
-                  Built-in quick actions — no login needed.
-                </div>
-              </div>
-              {plugins.map((pl) => (
-                <div key={pl.id} style={{ padding: "8px 11px", borderRadius: 10, background: "#111a2e", border: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                    <div style={{ width: 28, height: 28, borderRadius: 7, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      <PluginLogo id={pl.id} />
+              {selectedFiles.length > 0 && (
+                <div className="hud-scroll" style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 112, overflowY: "auto" }}>
+                  <div className="hud-section-title">Queued Payload ({selectedFiles.length})</div>
+                  {selectedFiles.map((f, i) => (
+                    <div key={`${f.name}-${i}`} className="hud-row" style={{ padding: "6px 10px" }}>
+                      <span style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                        style={{ background: "transparent", border: "none", color: "rgba(186, 214, 242, 0.8)", cursor: "pointer", fontSize: 14, fontWeight: 700, padding: 0 }}
+                        aria-label={`Remove ${f.name}`}
+                      >×</button>
                     </div>
-                    <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pl.name}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextEnabled = !pl.enabled;
-                      setPlugins((arr) => arr.map((x) => x.id === pl.id ? { ...x, enabled: nextEnabled } : x));
-                      if (pl.id === "pc-apps") {
-                        localStorage.setItem("aegis_tool_pc_apps", nextEnabled ? "1" : "0");
-                        emit("pc-apps-changed", nextEnabled).catch(() => {});
-                      } else {
-                        localStorage.setItem(`aegis_tool_${pl.id}`, nextEnabled ? "1" : "0");
-                        emit("plugin-changed", { id: pl.id, enabled: nextEnabled, name: pl.name }).catch(() => {});
-                      }
-                    }}
-                    style={{
-                      padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, flexShrink: 0,
-                      background: pl.enabled ? th.accent : "#334155", color: pl.enabled ? "#04101a" : "#cbd5e1"
-                    }}
-                  >{pl.enabled ? "ON" : "OFF"}</button>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
-                <div>
-                  <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "#a78bfa" }}>
-                    Universal MCP Servers
-                  </div>
-                  <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
-                    Deep account integrations — paste a token &amp; Connect to unlock full live tools.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAddMcp((v) => !v)}
-                  style={{ padding: "3px 8px", borderRadius: 6, border: "1px solid rgba(167,139,250,0.4)", background: "rgba(167,139,250,0.12)", color: "#ddd6fe", fontSize: 10, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
-                >{showAddMcp ? "Cancel" : "+ Add MCP"}</button>
-              </div>
-
-              {showAddMcp && (
-                <div style={{ padding: 10, borderRadius: 10, background: "#0b1222", border: "1px solid rgba(167,139,250,0.35)", display: "flex", flexDirection: "column", gap: 7 }}>
-                  <input
-                    type="text"
-                    value={newMcpName}
-                    onChange={(e) => setNewMcpName(e.target.value)}
-                    placeholder="Server name (e.g. Notion MCP)"
-                    style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
-                  />
-                  <select
-                    value={newMcpTransport}
-                    onChange={(e) => setNewMcpTransport(e.target.value as "http" | "stdio")}
-                    style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
-                  >
-                    <option value="http">Remote HTTP / HTTPS MCP</option>
-                    <option value="stdio">Local Command (stdio)</option>
-                  </select>
-                  {newMcpTransport === "http" ? (
-                    <>
-                      <input
-                        type="text"
-                        value={newMcpUrl}
-                        onChange={(e) => setNewMcpUrl(e.target.value)}
-                        placeholder="https://mcp.example.com/mcp"
-                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
-                      />
-                      <input
-                        type="password"
-                        value={newMcpToken}
-                        onChange={(e) => setNewMcpToken(e.target.value)}
-                        placeholder="Optional Bearer token"
-                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <input
-                        type="text"
-                        value={newMcpCmd}
-                        onChange={(e) => setNewMcpCmd(e.target.value)}
-                        placeholder="Command (e.g. npx)"
-                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
-                      />
-                      <input
-                        type="text"
-                        value={newMcpArgs}
-                        onChange={(e) => setNewMcpArgs(e.target.value)}
-                        placeholder="Args (e.g. -y @modelcontextprotocol/server-everything)"
-                        style={{ padding: "6px 8px", borderRadius: 6, background: "#111a2e", border: "1px solid rgba(255,255,255,0.12)", color: "#fff", fontSize: 11 }}
-                      />
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!newMcpName.trim()) return;
-                      if (newMcpTransport === "http" && !newMcpUrl.trim()) return;
-                      if (newMcpTransport === "stdio" && !newMcpCmd.trim()) return;
-                      const id = newMcpName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36).slice(-3);
-                      const entry: McpServerEntry = {
-                        id,
-                        name: newMcpName.trim(),
-                        logo: "mcp",
-                        transport: newMcpTransport,
-                        url: newMcpTransport === "http" ? newMcpUrl.trim() : undefined,
-                        token: newMcpTransport === "http" ? newMcpToken.trim() : undefined,
-                        command: newMcpTransport === "stdio" ? newMcpCmd.trim() : undefined,
-                        args: newMcpTransport === "stdio" && newMcpArgs.trim() ? newMcpArgs.trim().split(/\s+/) : undefined,
-                      };
-                      saveMcpServers([...mcpServers, entry]);
-                      setNewMcpName(""); setNewMcpUrl(""); setNewMcpCmd(""); setNewMcpArgs(""); setNewMcpToken("");
-                      setShowAddMcp(false);
-                    }}
-                    style={{ padding: "6px 10px", borderRadius: 6, border: "none", background: "#a78bfa", color: "#090d18", fontWeight: 700, fontSize: 11, cursor: "pointer" }}
-                  >Save MCP Server</button>
+                  ))}
                 </div>
               )}
 
-              {mcpServers.map((srv) => {
-                const st = mcpStatus[srv.id] || { state: "idle" };
-                const connected = st.state === "connected";
-                const connecting = st.state === "connecting";
-                return (
-                  <div key={srv.id} style={{ padding: "8px 10px", borderRadius: 10, background: "#111a2e", border: `1px solid ${connected ? "#22c55e66" : "rgba(255,255,255,0.08)"}`, display: "flex", flexDirection: "column", gap: 6 }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                        <div style={{ width: 26, height: 26, borderRadius: 7, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                          <PluginLogo id={srv.logo} />
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{srv.name}</div>
-                          <div style={{ fontSize: 10, color: st.state === "error" ? "#f87171" : connected ? "#4ade80" : "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {st.detail || (srv.transport === "http" ? srv.url : `${srv.command} ${(srv.args || []).join(" ")}`)}
+              <input
+                type="text"
+                className="hud-input"
+                value={uploadNote}
+                onChange={(e) => setUploadNote(e.target.value)}
+                placeholder={`Optional directive for ${th.name}...`}
+              />
+
+              <button
+                type="button"
+                className="hud-btn-primary"
+                disabled={selectedFiles.length === 0}
+                onClick={async () => {
+                  if (selectedFiles.length === 0) return;
+                  const attachments = await Promise.all(selectedFiles.map(readFileAsAttachment));
+                  await emit("files-sent", { attachments, note: uploadNote, model: th.name });
+                  dissolveAndClose();
+                }}
+              >
+                {selectedFiles.length === 0 ? "Select a File First" : `Transmit ${selectedFiles.length} File${selectedFiles.length > 1 ? "s" : ""} to ${th.name}`}
+              </button>
+            </div>
+          )}
+
+          {panel === "plugins" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div className="hud-section-title">Search &amp; Grounding</div>
+                <div className={`hud-row${googleSearchEnabled ? " active-glow" : ""}`}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                    <div className="hud-icon-well"><PluginLogo id="g-search" /></div>
+                    <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Google Search Grounding</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="hud-switch"
+                    data-on={googleSearchEnabled ? "true" : "false"}
+                    onClick={() => {
+                      const nextEnabled = !googleSearchEnabled;
+                      setGoogleSearchEnabled(nextEnabled);
+                      localStorage.setItem("aegis_tool_g_search", nextEnabled ? "1" : "0");
+                      emit("google-search-changed", nextEnabled).catch(() => {});
+                    }}
+                  >{googleSearchEnabled ? "ON" : "OFF"}</button>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div>
+                  <div className="hud-section-title">Developer &amp; Desktop Plug-ins</div>
+                  <div className="hud-section-sub">Built-in native modules — instant activation, no login required.</div>
+                </div>
+                {plugins.map((pl) => (
+                  <div key={pl.id} className={`hud-row${pl.enabled ? " active-glow" : ""}`}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                      <div className="hud-icon-well"><PluginLogo id={pl.id} /></div>
+                      <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pl.name}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="hud-switch"
+                      data-on={pl.enabled ? "true" : "false"}
+                      onClick={() => {
+                        const nextEnabled = !pl.enabled;
+                        setPlugins((arr) => arr.map((x) => x.id === pl.id ? { ...x, enabled: nextEnabled } : x));
+                        if (pl.id === "pc-apps") {
+                          localStorage.setItem("aegis_tool_pc_apps", nextEnabled ? "1" : "0");
+                          emit("pc-apps-changed", nextEnabled).catch(() => {});
+                        } else {
+                          localStorage.setItem(`aegis_tool_${pl.id}`, nextEnabled ? "1" : "0");
+                          emit("plugin-changed", { id: pl.id, enabled: nextEnabled, name: pl.name }).catch(() => {});
+                        }
+                      }}
+                    >{pl.enabled ? "ON" : "OFF"}</button>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                  <div>
+                    <div className="hud-section-title">Universal MCP Servers</div>
+                    <div className="hud-section-sub">Connect external HTTP or stdio MCP servers for live tools.</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="hud-btn-ghost"
+                    style={{ padding: "4px 9px", fontSize: 10, flexShrink: 0 }}
+                    onClick={() => setShowAddMcp((v) => !v)}
+                  >{showAddMcp ? "Cancel" : "+ Add MCP"}</button>
+                </div>
+
+                {showAddMcp && (
+                  <div className="hud-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <input
+                      type="text"
+                      className="hud-input"
+                      value={newMcpName}
+                      onChange={(e) => setNewMcpName(e.target.value)}
+                      placeholder="Server name (e.g. Notion MCP)"
+                    />
+                    <select
+                      className="hud-select"
+                      value={newMcpTransport}
+                      onChange={(e) => setNewMcpTransport(e.target.value as "http" | "stdio")}
+                    >
+                      <option value="http">Remote HTTP / HTTPS MCP</option>
+                      <option value="stdio">Local Command (stdio)</option>
+                    </select>
+                    {newMcpTransport === "http" ? (
+                      <>
+                        <input
+                          type="text"
+                          className="hud-input"
+                          value={newMcpUrl}
+                          onChange={(e) => setNewMcpUrl(e.target.value)}
+                          placeholder="https://mcp.example.com/mcp"
+                        />
+                        <input
+                          type="password"
+                          className="hud-input"
+                          value={newMcpToken}
+                          onChange={(e) => setNewMcpToken(e.target.value)}
+                          placeholder="Optional Bearer token"
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          type="text"
+                          className="hud-input"
+                          value={newMcpCmd}
+                          onChange={(e) => setNewMcpCmd(e.target.value)}
+                          placeholder="Command (e.g. npx)"
+                        />
+                        <input
+                          type="text"
+                          className="hud-input"
+                          value={newMcpArgs}
+                          onChange={(e) => setNewMcpArgs(e.target.value)}
+                          placeholder="Args (e.g. -y @modelcontextprotocol/server-everything)"
+                        />
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="hud-btn-primary"
+                      style={{ padding: "8px 12px", fontSize: 11 }}
+                      onClick={() => {
+                        if (!newMcpName.trim()) return;
+                        if (newMcpTransport === "http" && !newMcpUrl.trim()) return;
+                        if (newMcpTransport === "stdio" && !newMcpCmd.trim()) return;
+                        const id = newMcpName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36).slice(-3);
+                        const entry: McpServerEntry = {
+                          id,
+                          name: newMcpName.trim(),
+                          logo: "mcp",
+                          transport: newMcpTransport,
+                          url: newMcpTransport === "http" ? newMcpUrl.trim() : undefined,
+                          token: newMcpTransport === "http" ? newMcpToken.trim() : undefined,
+                          command: newMcpTransport === "stdio" ? newMcpCmd.trim() : undefined,
+                          args: newMcpTransport === "stdio" && newMcpArgs.trim() ? newMcpArgs.trim().split(/\s+/) : undefined,
+                        };
+                        saveMcpServers([...mcpServers, entry]);
+                        setNewMcpName(""); setNewMcpUrl(""); setNewMcpCmd(""); setNewMcpArgs(""); setNewMcpToken("");
+                        setShowAddMcp(false);
+                      }}
+                    >Save MCP Server</button>
+                  </div>
+                )}
+
+                {mcpServers.map((srv) => {
+                  const st = mcpStatus[srv.id] || { state: "idle" };
+                  const connected = st.state === "connected";
+                  const connecting = st.state === "connecting";
+                  return (
+                    <div key={srv.id} className={`hud-row${connected ? " connected" : ""}`} style={{ flexDirection: "column", alignItems: "stretch", gap: 7 }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+                          <div className="hud-icon-well" style={{ width: 28, height: 28 }}>
+                            <PluginLogo id={srv.logo} />
+                          </div>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{srv.name}</div>
+                            <div style={{ fontSize: 10, color: st.state === "error" ? "#f87171" : connected ? "#4ade80" : "rgba(164, 196, 228, 0.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              {st.detail || (srv.transport === "http" ? srv.url : `${srv.command} ${(srv.args || []).join(" ")}`)}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                        <button
-                          type="button"
-                          disabled={connecting}
-                          onClick={() => { void toggleMcpConnection(srv); }}
-                          style={{
-                            padding: "4px 9px", borderRadius: 999, border: "none", cursor: connecting ? "wait" : "pointer", fontSize: 10, fontWeight: 700,
-                            background: connected ? "#22c55e" : "#334155", color: connected ? "#04160b" : "#e2e8f0"
-                          }}
-                        >{connecting ? "..." : connected ? "ON" : "Connect"}</button>
-                        {!srv.builtin && (
+                        <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
                           <button
                             type="button"
-                            title="Remove server"
-                            onClick={() => {
-                              if (connected) void invoke("mcp_disconnect_server", { serverId: srv.id }).catch(() => {});
-                              saveMcpServers(mcpServers.filter((x) => x.id !== srv.id));
-                            }}
-                            style={{ padding: "3px 6px", borderRadius: 6, border: "none", background: "rgba(255,255,255,0.06)", color: "#94a3b8", fontSize: 11, cursor: "pointer" }}
-                          >×</button>
-                        )}
+                            className="hud-switch green"
+                            data-on={connected ? "true" : "false"}
+                            disabled={connecting}
+                            style={{ cursor: connecting ? "wait" : "pointer" }}
+                            onClick={() => { void toggleMcpConnection(srv); }}
+                          >{connecting ? "..." : connected ? "LINKED" : "LINK"}</button>
+                          {!srv.builtin && (
+                            <button
+                              type="button"
+                              title="Remove server"
+                              className="hud-close"
+                              style={{ width: 22, height: 22, fontSize: 12, borderRadius: 6 }}
+                              onClick={() => {
+                                if (connected) void invoke("mcp_disconnect_server", { serverId: srv.id }).catch(() => {});
+                                saveMcpServers(mcpServers.filter((x) => x.id !== srv.id));
+                              }}
+                            >×</button>
+                          )}
+                        </div>
+                      </div>
+                      {srv.transport === "http" && !connected && (
+                        <input
+                          type="password"
+                          className="hud-input"
+                          style={{ padding: "6px 9px", fontSize: 11 }}
+                          value={srv.token || ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            saveMcpServers(mcpServers.map((x) => x.id === srv.id ? { ...x, token: val } : x));
+                          }}
+                          placeholder="Bearer token / PAT (if required)"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {panel === "dashboard" && tab === "overview" && <SessionOverview theme={th.name} />}
+          {panel === "dashboard" && tab === "transcript" && <TranscriptView accent={th.accent} />}
+          {panel === "dashboard" && tab === "settings" && (
+            <div className="session-settings" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div className="hud-section-title">Neural Core &amp; Theme</div>
+                {THEMES.map((item, idx) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`hud-theme-card${activeTheme === idx ? " selected" : ""}`}
+                    onClick={() => selectModel(idx)}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
+                      <div style={{ fontSize: 11, color: "rgba(164, 196, 228, 0.76)" }}>
+                        {activeTheme === idx ? "Active Core" : item.subtitle}
                       </div>
                     </div>
-                    {srv.transport === "http" && !connected && (
-                      <input
-                        type="password"
-                        value={srv.token || ""}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          saveMcpServers(mcpServers.map((x) => x.id === srv.id ? { ...x, token: val } : x));
-                        }}
-                        placeholder="Bearer token / PAT (if required)"
-                        style={{ width: "100%", boxSizing: "border-box", padding: "5px 8px", borderRadius: 6, background: "#0b1222", border: "1px solid rgba(255,255,255,0.1)", color: "#e2e8f0", fontSize: 10 }}
-                      />
-                    )}
+                    <span style={{
+                      width: 12, height: 12, borderRadius: "50%",
+                      background: item.accent,
+                      boxShadow: `0 0 12px ${item.accent}, 0 0 22px ${item.accent}88`
+                    }} />
+                  </button>
+                ))}
+
+                <div className="hud-card" style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div className="hud-section-title">
+                    Voice Matrix — {th.name} ({currentVoiceList.length})
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {panel === "dashboard" && tab === "overview" && <SessionOverview theme={th.name} />}
-        {panel === "dashboard" && tab === "transcript" && <TranscriptView accent={th.accent} />}
-        {panel === "dashboard" && tab === "settings" && (
-          <div className="session-settings" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, color: "#94a3b8", fontWeight: 700 }}>Orb theme</div>
-              {THEMES.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectModel(idx)}
-                  style={{
-                    padding: 11, borderRadius: 12, textAlign: "left", cursor: "pointer",
-                    background: activeTheme === idx ? "#132038" : "#0e1526",
-                    border: `1.5px solid ${activeTheme === idx ? item.accent : "rgba(255,255,255,0.08)"}`,
-                    color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between"
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
-                    <div style={{ fontSize: 11, color: "#94a3b8" }}>{activeTheme === idx ? "Selected theme" : "Choose theme"}</div>
-                  </div>
-                  <span style={{ width: 12, height: 12, borderRadius: "50%", background: item.accent, boxShadow: `0 0 10px ${item.accent}` }} />
-                </button>
-              ))}
-
-              <div style={{ marginTop: 4, padding: 12, borderRadius: 12, background: "#0e1526", border: `1px solid ${th.accent}66` }}>
-                <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.8, color: th.accent, fontWeight: 700, marginBottom: 6 }}>
-                  Assigned Voice — {th.name} ({currentVoiceList.length})
-                </div>
-                <select
-                  value={activeVoice}
-                  onChange={async (e) => {
-                    const nextV = e.target.value;
-                    setVoicesByModel((prev) => ({ ...prev, [th.id]: nextV }));
-                    if (th.id === "gemini") {
-                      localStorage.setItem("aegis_voice", nextV);
-                    } else {
-                      localStorage.setItem("aegis_voice_" + th.id, nextV);
-                    }
-                    await emit("voice-changed", { provider: th.id, voice: nextV });
-                    setSavedMsg(`Assigned ${nextV} to ${th.name}`);
-                    setTimeout(() => setSavedMsg(""), 2200);
-                  }}
-                  style={{ width: "100%", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.2)", color: "#fff", fontSize: 12 }}
-                >
-                  {th.id === "claude" ? (
-                    <>
-                      <optgroup label="Gemini HD Voices (30)">
-                        {GEMINI_VOICES.map(([vName, vDesc]) => (
-                          <option key={`g-${vName}`} value={`gemini:${vName}`}>{vName} — {vDesc} (Gemini HD)</option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="OpenAI HD Voices (10)">
-                        {OPENAI_VOICES.map(([vName, vDesc]) => (
-                          <option key={`o-${vName}`} value={`openai:${vName}`}>{vName} — {vDesc} (OpenAI HD)</option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Windows Local Voices (Free Offline)">
-                        {claudeVoices.map(([vName, vDesc]) => (
-                          <option key={`w-${vName}`} value={`system:${vName}`}>{vName} — {vDesc}</option>
-                        ))}
-                      </optgroup>
-                    </>
-                  ) : (
-                    currentVoiceList.map(([vName, vDesc]) => (
-                      <option key={vName} value={vName}>{vName} — {vDesc}</option>
-                    ))
-                  )}
-                </select>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (th.id === "gemini") localStorage.setItem("aegis_voice", activeVoice);
-                    else localStorage.setItem("aegis_voice_" + th.id, activeVoice);
-                    await emit("test-voice", { provider: th.id, voice: activeVoice });
-                    setSavedMsg(`Testing ${activeVoice}...`);
-                    setTimeout(() => setSavedMsg(""), 2200);
-                  }}
-                  style={{
-                    marginTop: 8, width: "100%", padding: "7px 10px", borderRadius: 8,
-                    border: `1px solid ${th.accent}88`, background: `${th.accent}1f`,
-                    color: "#e0f2fe", fontSize: 11, fontWeight: 700, cursor: "pointer"
-                  }}
-                >
-                  Test {activeVoice.replace(/^(system|gemini|openai):/, "")} Voice Live
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div>
-                <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1, color: "#94a3b8", fontWeight: 700 }}>API Keys &amp; Settings</div>
-                <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>Encrypted via Windows Credential Manager</div>
-              </div>
-              {(["gemini", "claude", "chatgpt"] as const).map((k) => (
-                <div key={k}>
-                  <label style={{ display: "block", fontSize: 11, color: "#cbd5e1", marginBottom: 4, textTransform: "capitalize" }}>{k} API Key</label>
-                  <input
-                    type="password"
-                    value={keys[k]}
-                    onChange={(e) => setKeys({ ...keys, [k]: e.target.value })}
-                    placeholder={`Paste ${k} key...`}
-                    style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: 12 }}
-                  />
-                </div>
-              ))}
-              <div>
-                <label style={{ display: "block", fontSize: 11, color: "#cbd5e1", marginBottom: 4 }}>Solid ↔ Ghost Mode Hotkey</label>
-                <select
-                  value={hotkey}
-                  onChange={async (e) => {
-                    const nextKey = e.target.value;
-                    setHotkey(nextKey);
-                    localStorage.setItem("aegis_hotkey", nextKey);
-                    await emit("hotkey-changed", nextKey);
-                    setSavedMsg("Hotkey updated to " + nextKey.replace("CommandOrControl", "Ctrl"));
-                    setTimeout(() => setSavedMsg(""), 2200);
-                  }}
-                  style={{ width: "100%", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: 12 }}
-                >
-                  <option value="CommandOrControl+Shift+G">Ctrl + Shift + G (Default)</option>
-                  <option value="Alt+Space">Alt + Space</option>
-                  <option value="CommandOrControl+Alt+O">Ctrl + Alt + O</option>
-                  <option value="F9">F9</option>
-                </select>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)" }}>
-                <div>
-                  <div style={{ fontSize: 12, color: "#e2e8f0" }}>Video &amp; Speaker Echo Cancellation</div>
-                  <div style={{ fontSize: 10, color: "#64748b" }}>WASAPI loopback AEC ignores playing videos</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const next = !systemAec;
-                    setSystemAec(next);
-                    setSystemAecEnabled(next);
-                    await emit("aec-changed", next);
-                    setSavedMsg(next ? "System-Wide Video Echo Cancellation ON" : "System-Wide Video Echo Cancellation OFF");
-                    setTimeout(() => setSavedMsg(""), 2400);
-                  }}
-                  style={{
-                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700,
-                    background: systemAec ? th.accent : "#334155", color: systemAec ? "#04101a" : "#cbd5e1"
-                  }}
-                >{systemAec ? "ON" : "OFF"}</button>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)" }}>
-                <div>
-                  <div style={{ fontSize: 12, color: "#e2e8f0" }}>Auto-Pause Video While Talking</div>
-                  <div style={{ fontSize: 10, color: "#64748b" }}>Pauses playing video &amp; resumes after reply</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !autoPauseMedia;
-                    setAutoPauseMedia(next);
-                    setAutoPauseMediaEnabled(next);
-                    setSavedMsg(next ? "Auto-Pause Video ON" : "Auto-Pause Video OFF");
-                    setTimeout(() => setSavedMsg(""), 2200);
-                  }}
-                  style={{
-                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700,
-                    background: autoPauseMedia ? th.accent : "#334155", color: autoPauseMedia ? "#04101a" : "#cbd5e1"
-                  }}
-                >{autoPauseMedia ? "ON" : "OFF"}</button>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "#0b1222", border: "1px solid rgba(255,255,255,0.14)" }}>
-                <span style={{ fontSize: 12, color: "#e2e8f0" }}>Launch Aegis on Windows Startup</span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const next = !autostart;
-                    try {
-                      const actual = await invoke<boolean>("set_autostart_enabled", { enabled: next });
-                      setAutostart(Boolean(actual));
-                      setSavedMsg(actual ? "Launch on Windows startup ON" : "Launch on Windows startup OFF");
+                  <select
+                    className="hud-select"
+                    value={activeVoice}
+                    onChange={async (e) => {
+                      const nextV = e.target.value;
+                      setVoicesByModel((prev) => ({ ...prev, [th.id]: nextV }));
+                      if (th.id === "gemini") {
+                        localStorage.setItem("aegis_voice", nextV);
+                      } else {
+                        localStorage.setItem("aegis_voice_" + th.id, nextV);
+                      }
+                      await emit("voice-changed", { provider: th.id, voice: nextV });
+                      setSavedMsg(`Assigned ${nextV} to ${th.name}`);
                       setTimeout(() => setSavedMsg(""), 2200);
-                    } catch (err) {
-                      setSavedMsg("Autostart error: " + String(err).slice(0, 40));
-                    }
-                  }}
-                  style={{
-                    padding: "4px 10px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700,
-                    background: autostart ? th.accent : "#334155", color: autostart ? "#04101a" : "#cbd5e1"
-                  }}
-                >{autostart ? "ON" : "OFF"}</button>
+                    }}
+                  >
+                    {th.id === "claude" ? (
+                      <>
+                        <optgroup label="Gemini HD Voices (30)">
+                          {GEMINI_VOICES.map(([vName, vDesc]) => (
+                            <option key={`g-${vName}`} value={`gemini:${vName}`}>{vName} — {vDesc} (Gemini HD)</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="OpenAI HD Voices (10)">
+                          {OPENAI_VOICES.map(([vName, vDesc]) => (
+                            <option key={`o-${vName}`} value={`openai:${vName}`}>{vName} — {vDesc} (OpenAI HD)</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Windows Local Voices (Free Offline)">
+                          {claudeVoices.map(([vName, vDesc]) => (
+                            <option key={`w-${vName}`} value={`system:${vName}`}>{vName} — {vDesc}</option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : (
+                      currentVoiceList.map(([vName, vDesc]) => (
+                        <option key={vName} value={vName}>{vName} — {vDesc}</option>
+                      ))
+                    )}
+                  </select>
+                  <button
+                    type="button"
+                    className="hud-btn-ghost"
+                    style={{ width: "100%" }}
+                    onClick={async () => {
+                      if (th.id === "gemini") localStorage.setItem("aegis_voice", activeVoice);
+                      else localStorage.setItem("aegis_voice_" + th.id, activeVoice);
+                      await emit("test-voice", { provider: th.id, voice: activeVoice });
+                      setSavedMsg(`Testing ${activeVoice}...`);
+                      setTimeout(() => setSavedMsg(""), 2200);
+                    }}
+                  >
+                    Test {activeVoice.replace(/^(system|gemini|openai):/, "")} Voice Live
+                  </button>
+                </div>
               </div>
-              <button type="button" onClick={saveKeys} style={{ marginTop: 4, padding: "9px 14px", borderRadius: 10, border: "none", background: th.accent, color: "#04101a", fontWeight: 700, cursor: "pointer" }}>
-                Save Settings
-              </button>
-              {savedMsg && <div style={{ fontSize: 12, color: th.accent }}>{savedMsg}</div>}
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div>
+                  <div className="hud-section-title">API Keys &amp; System Controls</div>
+                  <div className="hud-section-sub">Encrypted in OS Keychain / Windows Credential Manager</div>
+                </div>
+                {(["gemini", "claude", "chatgpt"] as const).map((k) => (
+                  <div key={k}>
+                    <label style={{ display: "block", fontSize: 11, color: "rgba(204, 228, 250, 0.85)", marginBottom: 4, textTransform: "capitalize" }}>{k} API Key</label>
+                    <input
+                      type="password"
+                      className="hud-input"
+                      value={keys[k]}
+                      onChange={(e) => setKeys({ ...keys, [k]: e.target.value })}
+                      placeholder={`Paste ${k} key...`}
+                    />
+                  </div>
+                ))}
+                <div>
+                  <label style={{ display: "block", fontSize: 11, color: "rgba(204, 228, 250, 0.85)", marginBottom: 4 }}>Solid ↔ Ghost Mode Hotkey</label>
+                  <select
+                    className="hud-select"
+                    value={hotkey}
+                    onChange={async (e) => {
+                      const nextKey = e.target.value;
+                      setHotkey(nextKey);
+                      localStorage.setItem("aegis_hotkey", nextKey);
+                      await emit("hotkey-changed", nextKey);
+                      setSavedMsg("Hotkey updated to " + nextKey.replace("CommandOrControl", "Ctrl"));
+                      setTimeout(() => setSavedMsg(""), 2200);
+                    }}
+                  >
+                    <option value="CommandOrControl+Shift+G">Ctrl + Shift + G (Default)</option>
+                    <option value="Alt+Space">Alt + Space</option>
+                    <option value="CommandOrControl+Alt+O">Ctrl + Alt + O</option>
+                    <option value="F9">F9</option>
+                  </select>
+                </div>
+                <div className={`hud-row${systemAec ? " active-glow" : ""}`}>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: "#eef7ff" }}>Video &amp; Speaker Echo Cancellation</div>
+                    <div className="hud-section-sub">WASAPI loopback AEC ignores playing videos</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="hud-switch"
+                    data-on={systemAec ? "true" : "false"}
+                    onClick={async () => {
+                      const next = !systemAec;
+                      setSystemAec(next);
+                      setSystemAecEnabled(next);
+                      await emit("aec-changed", next);
+                      setSavedMsg(next ? "System-Wide Video Echo Cancellation ON" : "System-Wide Video Echo Cancellation OFF");
+                      setTimeout(() => setSavedMsg(""), 2400);
+                    }}
+                  >{systemAec ? "ON" : "OFF"}</button>
+                </div>
+                <div className={`hud-row${autoPauseMedia ? " active-glow" : ""}`}>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: "#eef7ff" }}>Auto-Pause Video While Talking</div>
+                    <div className="hud-section-sub">Pauses playing video &amp; resumes after reply</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="hud-switch"
+                    data-on={autoPauseMedia ? "true" : "false"}
+                    onClick={() => {
+                      const next = !autoPauseMedia;
+                      setAutoPauseMedia(next);
+                      setAutoPauseMediaEnabled(next);
+                      setSavedMsg(next ? "Auto-Pause Video ON" : "Auto-Pause Video OFF");
+                      setTimeout(() => setSavedMsg(""), 2200);
+                    }}
+                  >{autoPauseMedia ? "ON" : "OFF"}</button>
+                </div>
+                <div className={`hud-row${autostart ? " active-glow" : ""}`}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#eef7ff" }}>Launch Aegis on Startup</span>
+                  <button
+                    type="button"
+                    className="hud-switch"
+                    data-on={autostart ? "true" : "false"}
+                    onClick={async () => {
+                      const next = !autostart;
+                      try {
+                        const actual = await invoke<boolean>("set_autostart_enabled", { enabled: next });
+                        setAutostart(Boolean(actual));
+                        setSavedMsg(actual ? "Launch on startup ON" : "Launch on startup OFF");
+                        setTimeout(() => setSavedMsg(""), 2200);
+                      } catch (err) {
+                        setSavedMsg("Autostart error: " + String(err).slice(0, 40));
+                      }
+                    }}
+                  >{autostart ? "ON" : "OFF"}</button>
+                </div>
+                <button type="button" className="hud-btn-primary" onClick={saveKeys} style={{ marginTop: 4 }}>
+                  Save Configuration
+                </button>
+                {savedMsg && <div className="hud-toast">{savedMsg}</div>}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
       </div>
     </div>
   );
