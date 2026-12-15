@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { FilePreview } from "./ReplyMoons";
 import type { ReplyFile } from "./replyFiles";
@@ -37,7 +38,16 @@ export function SessionOverview({ theme }: { theme: string }) {
   return <div className="session-overview">
     <section className="session-card session-live">
       <div>
-        <h2>Live Status</h2>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <h2>Live Status</h2>
+          <button
+            type="button"
+            onClick={() => { void emit("run-system-check", true); }}
+            style={{ padding: "3px 9px", fontSize: 10 }}
+          >
+            Run System Check
+          </button>
+        </div>
         <strong className="session-status">
           <span className="session-status-dot" aria-hidden="true" />
           {labels[state.status]}

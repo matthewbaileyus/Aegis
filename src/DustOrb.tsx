@@ -13,6 +13,9 @@ export interface OrbLiveRefs {
   pointerX: number; // normalized -1..1 relative to orb center
   pointerY: number; // normalized -1..1 relative to orb center
   pulseTrigger: number; // increment to fire a radial pulse
+  checkCompact?: number; // 0..0.68 system check compaction target
+  checkSwarm?: number;   // 0..1 system check digital bee swarm target
+  checkFlash?: number;   // 0..1 system check expansion flash
 }
 
 interface DustPalette {
@@ -169,6 +172,7 @@ in vec2 vUv;
 uniform vec3 uBackingColor;
 uniform vec3 uCoreColor;
 uniform vec3 uVeinColor;
+uniform float uTime;
 uniform float uEnergy;
 uniform float uVoice;
 uniform float uListen;
@@ -176,29 +180,59 @@ uniform float uThink;
 uniform float uSpeak;
 uniform float uWavePhase;
 uniform float uPulse;
+uniform float uCompact;
+uniform float uSwarm;
+uniform float uFlash;
 out vec4 fragColor;
 
 void main() {
   float d = length(vUv);
-  // Scaled 3x larger inside the 440x440 orb canvas (no orbiting moons needed)
-  float thinkPulse = sin(uWavePhase * 2.2) * 0.022 * uThink;
-  float radius = 0.64
-    + uListen * (0.02 + uVoice * 0.055)
-    + uThink * (0.015 + thinkPulse)
-    + uSpeak * (0.06 + uVoice * 0.085)
-    + uPulse * 0.04;
+  // 4D liquid-plasma sphere membrane: scales cleanly with compaction, expansion flash, and voice resonance
+  float thinkPulse = sin(uWavePhase * 2.0) * 0.018 * uThink;
+  float liquidBreath = sin(uTime * 0.72) * 0.012;
+  float baseRad = 0.64
+    + liquidBreath
+    + uListen * (0.018 + uVoice * 0.048)
+    + uThink * (0.012 + thinkPulse)
+    + uSpeak * (0.055 + uVoice * 0.075)
+    + uPulse * 0.035
+    + uFlash * 0.14;
+  float radius = max(0.18, baseRad * (1.0 - uCompact * 0.68));
 
-  float mask = 1.0 - smoothstep(radius * 0.15, radius * 1.22, d);
-  float coreMask = 1.0 - smoothstep(0.0, radius * 0.88, d);
+  // Smooth liquid sphere interior + 3D Fresnel surface tension rim
+  float rNorm = clamp(d / radius, 0.0, 1.5);
+  float sphereMask = 1.0 - smoothstep(0.92, 1.16, rNorm);
+  float coreMask = 1.0 - smoothstep(0.0, 0.88, rNorm);
 
-  // Subtle luminous outer halo ring during listening & thinking
-  float ringDist = abs(d - (radius * 0.96));
-  float listenRing = exp(-ringDist * ringDist * 260.0) * (uListen * (0.28 + uVoice * 0.55) + uThink * (0.34 + 0.18 * sin(uWavePhase * 2.6)));
+  // Spherical normal for subtle liquid-glass Fresnel sheen & top-left specular caustic
+  float zSurf = sqrt(max(0.0, 1.0 - min(1.0, rNorm * rNorm)));
+  float fresnel = pow(1.0 - zSurf, 2.8) * (1.0 - smoothstep(0.95, 1.08, rNorm));
+  vec2 specDelta = vUv - vec2(-0.24, 0.28) * radius;
+  float caustic = exp(-dot(specDelta, specDelta) / max(0.004, radius * radius * 0.24)) * (0.22 + uSpeak * 0.14 + uCompact * 0.35);
 
-  float alpha = clamp(mask * (0.54 + uEnergy * 0.12 + uSpeak * 0.08 + uVoice * 0.08) + listenRing * 0.42, 0.0, 0.95);
-  vec3 coreTint = mix(uCoreColor * 0.45, uVeinColor * 0.82, clamp(uSpeak * 0.45 + uThink * 0.5 + uVoice * 0.45, 0.0, 1.0));
-  vec3 col = mix(uBackingColor, coreTint, coreMask * (0.48 + uEnergy * 0.25 + uSpeak * 0.24 + uVoice * 0.22));
-  col += uVeinColor * listenRing * 0.85;
+  // Subtle luminous outer halo ring during listening, thinking, and system check flash
+  float ringDist = abs(d - (radius * 0.99));
+  float haloRing = exp(-ringDist * ringDist * 280.0) * (
+    0.22
+    + uListen * (0.28 + uVoice * 0.5)
+    + uThink * (0.34 + 0.18 * sin(uWavePhase * 2.4))
+    + uCompact * 0.65
+    + uFlash * 0.95
+  );
+
+  // During swarm, soften the membrane slightly so zooming digital bee trails pop
+  float swarmFade = 1.0 - uSwarm * 0.35;
+  float alpha = clamp(
+    (sphereMask * (0.48 + uEnergy * 0.10 + uSpeak * 0.07 + uCompact * 0.26) + fresnel * 0.36 + haloRing * 0.42) * swarmFade,
+    0.0,
+    0.96
+  );
+
+  vec3 coreTint = mix(uCoreColor * 0.48, uVeinColor * 0.9, clamp(uSpeak * 0.42 + uThink * 0.45 + uVoice * 0.42 + uCompact * 0.72 + uFlash * 0.7, 0.0, 1.0));
+  vec3 col = mix(uBackingColor, coreTint, coreMask * (0.50 + uEnergy * 0.22 + uSpeak * 0.22 + uCompact * 0.35));
+  col += uVeinColor * (fresnel * (0.48 + uListen * 0.3 + uSpeak * 0.35) + haloRing * 0.85);
+  col += vec3(0.88, 0.96, 1.0) * caustic * 0.34;
+
   fragColor = vec4(col * alpha, alpha);
 }
 `;
@@ -222,6 +256,9 @@ uniform float uThink;
 uniform float uSpeak;
 uniform float uWavePhase;
 uniform float uPulse;
+uniform float uCompact;
+uniform float uSwarm;
+uniform float uFlash;
 uniform vec2 uPointer;
 
 out float vAlpha;
@@ -235,13 +272,14 @@ void main() {
   float cx = cos(angX), sx = sin(angX);
 
   vec3 p = aPos;
-  // Idle: calm compact core | Listening: gentle voice swell | Thinking: focused pulsing reactor | Speaking: radiant bloom
-  float thinkFocus = 1.0 - uThink * 0.16 + sin(uWavePhase * 2.2 + aRand.y * 6.2831) * 0.06 * uThink;
-  float breathe = (0.90 + sin(uTime * 1.05 + aRand.y * 6.2831) * 0.035) * thinkFocus
+  // Idle: calm liquid core | Listening: gentle voice swell | Thinking: focused pulsing reactor | Speaking: radiant bloom
+  float thinkFocus = 1.0 - uThink * 0.14 + sin(uWavePhase * 2.0 + aRand.y * 6.2831) * 0.05 * uThink;
+  float breathe = (0.92 + sin(uTime * 0.85 + aRand.y * 6.2831) * 0.032) * thinkFocus
     + uListen * uVoice * 0.14
-    + uSpeak * (0.10 + uVoice * 0.22)
-    + uPulse * 0.10;
-  p *= breathe;
+    + uSpeak * (0.10 + uVoice * 0.20)
+    + uPulse * 0.09
+    + uFlash * 0.24;
+  p *= breathe * (1.0 - uCompact * 0.68);
 
   // Rotate in 3D
   vec3 r1 = vec3(p.x * cy - p.z * sy, p.y, p.x * sy + p.z * cy);
@@ -260,7 +298,7 @@ void main() {
   gl_PointSize = (26.0 + aRand.x * 34.0) * (1.0 + uSpeak * 0.16 + uVoice * 0.22) * uDpr * (3.2 / z);
 
   float depthFade = smoothstep(-0.75, 0.75, r2.z);
-  vAlpha = (0.034 + uListen * (0.015 + uVoice * 0.045) + uThink * 0.048 + uSpeak * (0.045 + uVoice * 0.065)) * (0.55 + 0.45 * depthFade);
+  vAlpha = (0.036 + uListen * (0.016 + uVoice * 0.045) + uThink * 0.048 + uSpeak * (0.045 + uVoice * 0.065) + uCompact * 0.08 + uFlash * 0.06) * (0.55 + 0.45 * depthFade) * (1.0 - uSwarm * 0.45);
   vColorMix = aRand.z;
 }
 `;
@@ -313,6 +351,10 @@ uniform float uSpeak;     // 0..1 speaking state weight
 uniform float uWavePhase; // monotonically integrated phase for fluid sound/think waves
 uniform float uMuted;     // 0..1
 uniform float uPulse;     // 0..1 radial shockwave
+uniform float uCompact;   // 0..0.68 system check compaction
+uniform float uSwarm;     // 0..1 system check digital bee swarm
+uniform float uSwarmTime; // high-speed phase for zooming bee orbits
+uniform float uFlash;     // 0..1 rapid expansion shockwave
 uniform vec2 uPointer;    // hover stir -1..1
 uniform vec3 uLampPos;    // internal orbiting light position
 
@@ -329,59 +371,72 @@ void main() {
   float phase = aMeta.w;
   float region = aMeta.y;
 
-  // Smoothly integrated orbital rotation (never rewinds or jerks when voice changes)
-  // During "thinking", add a subtle latitude-dependent spiral twist so it forms a coherent gyroscopic vortex
+  // Smoothly integrated orbital rotation (never rewinds or jerks)
   float thinkTwist = aDir.y * uThink * 0.85;
   float rotY = uRotY + thinkTwist;
-  float rotX = sin(t * 0.18) * (0.24 - uThink * 0.08) + uPointer.y * 0.12;
+  float rotX = sin(t * 0.16) * (0.22 - uThink * 0.08) + uPointer.y * 0.12;
   float rotZ = uPointer.x * -0.09 + sin(uWavePhase * 0.7) * 0.08 * uThink;
 
   float cy = cos(rotY), sy = sin(rotY);
   float cx = cos(rotX), sx = sin(rotX);
 
   vec3 n = aDir;
-  // Sample 3D procedural noise twice for serene folded harmonic ribbons
-  vec3 flow = vec3(t * 0.028, -t * 0.02, t * 0.024);
-  vec4 n1 = textureLod(uNoise, n * 0.62 + flow, 0.0);
-  vec4 n2 = textureLod(uNoise, n * 1.25 - flow * 1.2 + vec3(0.31, 0.17, 0.43), 0.0);
+  // 4D Hypersphere phase folding: smooth w-axis rotation bends internal liquid ribbons inside-out seamlessly
+  float w4 = sin(n.x * 2.1 + n.y * 1.9 + n.z * 1.7 + t * 0.34);
+  float c4 = cos(t * 0.22), s4 = sin(t * 0.22);
+  float fold4D = (n.z * s4 + w4 * c4) * 0.048;
 
-  // Calm harmonic shell displacement (fluid ribbons instead of jittery spikes)
-  float harmonic = sin(n.x * 4.2 + t * 0.62 + n1.r * 2.5)
-                 * cos(n.y * 3.8 - t * 0.52 + n2.r * 2.1)
-                 + sin(n.z * 4.5 + t * 0.48) * 0.34;
+  // Sample 3D procedural noise twice for serene liquid plasma curtains
+  vec3 flow = vec3(t * 0.022, -t * 0.016, t * 0.019);
+  vec4 n1 = textureLod(uNoise, n * 0.52 + flow + vec3(w4 * 0.08), 0.0);
+  vec4 n2 = textureLod(uNoise, n * 1.05 - flow * 1.1 + vec3(0.31, 0.17, 0.43), 0.0);
+
+  // Smooth, low-frequency spherical harmonic resonance (liquid mercury tension, zero choppy jitter)
+  float sh1 = (3.0 * n.y * n.y - 1.0) * sin(t * 0.52 + n1.r * 2.2) * 0.5;
+  float sh2 = sin(n.x * 2.8 + t * 0.46 + n1.r * 2.0) * cos(n.z * 2.6 - t * 0.40 + n2.r * 1.8);
+  float harmonic = sh1 * 0.65 + sh2 * 0.55;
 
   float amp = (region < 0.5)
-    ? (0.052 + uListen * 0.02 + uSpeak * 0.042 + uVoice * 0.055)
+    ? (0.042 + uListen * 0.018 + uSpeak * 0.036 + uVoice * 0.046)
     : (region < 1.5)
-      ? (0.042 + uListen * 0.016 + uSpeak * 0.032 + uVoice * 0.042)
-      : (0.032 + uListen * 0.024 + uSpeak * 0.038 + uVoice * 0.048);
+      ? (0.034 + uListen * 0.014 + uSpeak * 0.028 + uVoice * 0.036)
+      : (0.026 + uListen * 0.020 + uSpeak * 0.032 + uVoice * 0.040);
 
-  // State-specific fluid choreography (all smooth, zero jitter):
-  // 1) Listening: attentive upward ripple rings responding smoothly to your voice
-  float listenRipple = sin(n.y * 5.2 - uWavePhase * 1.5) * uListen * (0.018 + uVoice * 0.072);
-
-  // 2) Thinking: coherent equatorial JARVIS energy band + subtle breathing contraction
+  // State-specific fluid choreography (all smooth, purposeful resonance):
+  float listenRipple = sin(n.y * 4.4 - uWavePhase * 1.4) * uListen * (0.016 + uVoice * 0.064);
   float equator = exp(-n.y * n.y * 6.5);
-  float thinkSculpt = uThink * (equator * (0.095 + 0.035 * sin(uWavePhase * 2.2 + n.x * 3.0)) - 0.045);
+  float thinkSculpt = uThink * (equator * (0.09 + 0.03 * sin(uWavePhase * 2.0 + n.x * 3.0)) - 0.04);
+  float speakWave = sin(n.y * 5.0 - uWavePhase * 1.8) * cos(n.x * 2.8 + uWavePhase * 0.9) * uSpeak * (0.024 + uVoice * 0.082);
+  float speakBloom = uSpeak * (0.045 + uVoice * 0.105) + uListen * (uVoice * 0.05);
 
-  // 3) Speaking: unmistakable rhythmic vocal bloom + flowing acoustic surface wave
-  float speakWave = sin(n.y * 5.8 - uWavePhase * 2.0) * cos(n.x * 3.2 + uWavePhase * 1.1) * uSpeak * (0.028 + uVoice * 0.092);
-  float speakBloom = uSpeak * (0.048 + uVoice * 0.115) + uListen * (uVoice * 0.055);
-
-  // Smooth radial pulse on model switch / moon click
+  // Smooth radial pulse + rapid expansion flash overshoot
   float smoothPulse = uPulse * uPulse * (3.0 - 2.0 * uPulse);
-  float wave = sin(aMeta.x * 6.5 - smoothPulse * 5.2) * smoothPulse * 0.06;
+  float wave = sin(aMeta.x * 6.0 - smoothPulse * 5.0) * smoothPulse * 0.055 + uFlash * 0.16;
 
-  // Idle is slightly more compact (0.91x) so active states visibly come alive
-  float stateScale = 0.91 + uListen * 0.05 + uThink * 0.03 + uSpeak * 0.09;
-  float r = aMeta.x * stateScale + harmonic * amp + (n1.r - 0.5) * 0.065 + listenRipple + thinkSculpt + speakWave + speakBloom + wave;
-  // Clamp tightly so particles stay inside the 5 orbiting moons (<= 0.84 world units)
-  r = clamp(r, 0.20, 0.84);
+  // Cohesive spherical liquid shell + 3x system check compaction into dense core
+  float stateScale = (0.93 + uListen * 0.04 + uThink * 0.025 + uSpeak * 0.08) * (1.0 - uCompact * 0.68);
+  float r = aMeta.x * stateScale + (harmonic * amp + fold4D + (n1.r - 0.5) * 0.045) * (1.0 - uCompact * 0.65)
+          + listenRipple + thinkSculpt + speakWave + speakBloom + wave;
+  r = clamp(r, 0.12, 0.88);
 
-  // Gentle curl-like tangential swirl along the shell surface
+  // Silky curl-like tangential liquid flow along the sphere surface
   vec3 curl = (n1.gba - 0.5) * 2.0;
   vec3 tangent = curl - n * dot(curl, n);
-  vec3 pos = n * r + tangent * (0.04 + uEnergy * 0.03 + uVoice * 0.045);
+  vec3 pos = n * r + tangent * (0.045 + uEnergy * 0.028 + uVoice * 0.038) * (1.0 - uCompact * 0.6);
+
+  // System Check "Digital Bee Swarm": particles break into rapid criss-crossing 3D orbital filaments
+  if (uSwarm > 0.001) {
+    float beeFreq = 3.2 + fract(phase * 13.7) * 5.4;
+    float beeAng = uSwarmTime * beeFreq + phase * 6.28318;
+    float tilt = (aSpark - 0.5) * 2.8;
+    float beeRad = 0.54 + fract(phase * 7.3) * 0.34;
+    vec3 beePos = vec3(
+      cos(beeAng) * beeRad,
+      sin(beeAng * 1.35 + tilt) * beeRad * 0.86,
+      sin(beeAng) * cos(tilt) * beeRad
+    );
+    pos = mix(pos, beePos, uSwarm);
+  }
 
   // Apply 3D orbital rotation
   vec3 r1 = vec3(pos.x * cy - pos.z * sy, pos.y, pos.x * sy + pos.z * cy);
@@ -414,13 +469,13 @@ void main() {
   float rimBoost = rim * (0.20 + uListen * (0.32 + uVoice * 0.42) + uSpeak * (0.24 + uVoice * 0.35) + uThink * 0.25);
   vLamp = clamp(lampAtten * (0.85 + uSpeak * 0.28 + uVoice * 0.25) + rimBoost, 0.0, 1.0);
 
-  // Animated glowing energy veins — calm in idle, sweeping halo in thinking, luminous surge in speaking
+  // Animated glowing energy veins — calm liquid caustics in idle, radiant core during compaction & swarm
   float channel = abs(sin((n1.r * 3.5 + n2.r * 2.1 + harmonic * 0.55) * 3.14159 - uWavePhase * 0.72));
   float thinkBand = equator * uThink * (0.55 + 0.45 * sin(atan(n.z, n.x) * 3.0 - uWavePhase * 2.4));
-  vVein = pow(max(0.0001, clamp(1.0 - channel, 0.0, 1.0)), 4.6) * (0.42 + uListen * (0.32 + uVoice * 0.85) + uThink * 0.75 + uSpeak * (0.78 + uVoice * 1.25)) + thinkBand * 0.95;
+  vVein = pow(max(0.0001, clamp(1.0 - channel, 0.0, 1.0)), 4.6) * (0.42 + uListen * (0.32 + uVoice * 0.85) + uThink * 0.75 + uSpeak * (0.78 + uVoice * 1.25) + uCompact * 1.1 + uSwarm * 1.3 + uFlash * 1.4) + thinkBand * 0.95;
 
-  // Calm shimmer for fine glitter specks
-  vTwinkle = 0.62 + 0.38 * sin(t * (1.45 + aSpark * 2.1) + phase * 6.2831);
+  // Calm shimmer for fine glitter specks (electric shimmer during bee swarm)
+  vTwinkle = 0.64 + 0.36 * sin(t * (1.35 + aSpark * 1.9 + uSwarm * 6.0) + phase * 6.2831);
   vSpark = aSpark;
   vRegion = region;
 
@@ -459,8 +514,8 @@ void main() {
   float r2 = dot(uv, uv);
   if (r2 > 1.0) discard;
 
-  // Soft circular dust grain vs sharp sparkling diamond core for glitter
-  float softDisc = exp(-r2 * (uAdditivePass > 0.5 ? 4.2 : 2.9));
+  // Soft liquid plasma grain vs sharp sparkling diamond core for glitter
+  float softDisc = exp(-r2 * (uAdditivePass > 0.5 ? 3.8 : 2.35));
 
   // Shade folded dust from deep shadow color -> lit theme color -> luminous veins
   vec3 dustCol = mix(uDustDark, uDustLit, clamp(vLamp * 0.85 + vDepth * 0.25, 0.0, 1.0));
@@ -718,6 +773,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       backing: gl.getUniformLocation(backingProg, "uBackingColor"),
       core: gl.getUniformLocation(backingProg, "uCoreColor"),
       vein: gl.getUniformLocation(backingProg, "uVeinColor"),
+      time: gl.getUniformLocation(backingProg, "uTime"),
       energy: gl.getUniformLocation(backingProg, "uEnergy"),
       voice: gl.getUniformLocation(backingProg, "uVoice"),
       listen: gl.getUniformLocation(backingProg, "uListen"),
@@ -725,6 +781,9 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       speak: gl.getUniformLocation(backingProg, "uSpeak"),
       wavePhase: gl.getUniformLocation(backingProg, "uWavePhase"),
       pulse: gl.getUniformLocation(backingProg, "uPulse"),
+      compact: gl.getUniformLocation(backingProg, "uCompact"),
+      swarm: gl.getUniformLocation(backingProg, "uSwarm"),
+      flash: gl.getUniformLocation(backingProg, "uFlash"),
     };
     const uGas = {
       time: gl.getUniformLocation(gasProg, "uTime"),
@@ -737,6 +796,9 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       speak: gl.getUniformLocation(gasProg, "uSpeak"),
       wavePhase: gl.getUniformLocation(gasProg, "uWavePhase"),
       pulse: gl.getUniformLocation(gasProg, "uPulse"),
+      compact: gl.getUniformLocation(gasProg, "uCompact"),
+      swarm: gl.getUniformLocation(gasProg, "uSwarm"),
+      flash: gl.getUniformLocation(gasProg, "uFlash"),
       pointer: gl.getUniformLocation(gasProg, "uPointer"),
       core: gl.getUniformLocation(gasProg, "uCoreColor"),
       vein: gl.getUniformLocation(gasProg, "uVeinColor"),
@@ -754,6 +816,10 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       wavePhase: gl.getUniformLocation(dustProg, "uWavePhase"),
       muted: gl.getUniformLocation(dustProg, "uMuted"),
       pulse: gl.getUniformLocation(dustProg, "uPulse"),
+      compact: gl.getUniformLocation(dustProg, "uCompact"),
+      swarm: gl.getUniformLocation(dustProg, "uSwarm"),
+      swarmTime: gl.getUniformLocation(dustProg, "uSwarmTime"),
+      flash: gl.getUniformLocation(dustProg, "uFlash"),
       pointer: gl.getUniformLocation(dustProg, "uPointer"),
       lampPos: gl.getUniformLocation(dustProg, "uLampPos"),
       dustDark: gl.getUniformLocation(dustProg, "uDustDark"),
@@ -778,6 +844,9 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     let curThink = 0;
     let curSpeak = 0;
     let curMuted = 0;
+    let curCompact = 0;
+    let curSwarm = 0;
+    let curFlash = 0;
     let curPtrX = 0;
     let curPtrY = 0;
     let pulseVal = 0;
@@ -785,6 +854,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     let simTime = 0;
     let rotY = 0;
     let wavePhase = 0;
+    let swarmTime = 0;
     let lastNow = performance.now();
     let frameParity = 0;
     let rafId = 0;
@@ -849,6 +919,22 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       curPtrX += ((st.hovering ? st.pointerX : 0) - curPtrX) * ptrSmooth;
       curPtrY += ((st.hovering ? st.pointerY : 0) - curPtrY) * ptrSmooth;
 
+      // System check choreography smoothing:
+      // - Compaction snaps smoothly inward (rate 9), releases explosively on expansion (rate 16)
+      const targetCompact = st.checkCompact || 0;
+      const compactRate = targetCompact > curCompact ? 9.5 : 16.0;
+      curCompact += (targetCompact - curCompact) * (1 - Math.exp(-dt * compactRate));
+
+      // - Digital bee swarm ramps in briskly (rate 7) and SNAPS to a sudden precision halt (rate 28!)
+      const targetSwarm = st.checkSwarm || 0;
+      const swarmRate = targetSwarm > curSwarm ? 7.5 : 28.0;
+      curSwarm += (targetSwarm - curSwarm) * (1 - Math.exp(-dt * swarmRate));
+
+      // - Rapid expansion flash decays smoothly
+      const targetFlash = st.checkFlash || 0;
+      if (targetFlash > curFlash) curFlash = targetFlash;
+      else curFlash = Math.max(0, curFlash - dt * 2.4);
+
       const pal = PALETTES[st.themeIndex] || PALETTES[0];
       const mutedMix = curMuted * 0.48;
       const targetVein: [number, number, number] = [
@@ -869,10 +955,13 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       lerp3(curCore, targetCore, colorSmooth);
       lerp3(curGlitter, pal.glitter, colorSmooth);
 
-      // Monotonically integrate flow time, orbital rotation, and wave phase (zero angular whiplash)
-      simTime += dt * (0.48 + curListen * 0.18 + curThink * 0.42 + curSpeak * 0.34 + curVoice * 0.25);
-      rotY += dt * (0.16 + curListen * 0.10 + curThink * 0.52 + curSpeak * 0.24 + curVoice * 0.14);
-      wavePhase += dt * (0.9 + curListen * 1.1 + curThink * 2.1 + curSpeak * 1.8 + curVoice * 1.4);
+      // Monotonically integrate flow time, orbital rotation, wave phase, and swarm phase
+      simTime += dt * (0.44 + curListen * 0.16 + curThink * 0.38 + curSpeak * 0.32 + curVoice * 0.22);
+      rotY += dt * (0.14 + curListen * 0.09 + curThink * 0.48 + curSpeak * 0.22 + curVoice * 0.12);
+      wavePhase += dt * (0.85 + curListen * 1.05 + curThink * 2.0 + curSpeak * 1.75 + curVoice * 1.35);
+      if (curSwarm > 0.002) {
+        swarmTime += dt * (1.2 + curSwarm * 1.4);
+      }
 
       // Internal orbiting light position
       const lampX = Math.cos(simTime * 0.65) * 0.42;
@@ -882,12 +971,13 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      // PASS 1: Soft dark-tinted contrast backing (premultiplied alpha)
+      // PASS 1: 4D Liquid-Plasma Sphere Membrane & Fresnel Sheen (premultiplied alpha)
       gl.useProgram(backingProg);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform3fv(uBack.backing, curBacking);
       gl.uniform3fv(uBack.core, curCore);
       gl.uniform3fv(uBack.vein, curVein);
+      gl.uniform1f(uBack.time, simTime);
       gl.uniform1f(uBack.energy, curEnergy);
       gl.uniform1f(uBack.voice, curVoice);
       gl.uniform1f(uBack.listen, curListen);
@@ -895,6 +985,9 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(uBack.speak, curSpeak);
       gl.uniform1f(uBack.wavePhase, wavePhase);
       gl.uniform1f(uBack.pulse, pulseVal);
+      gl.uniform1f(uBack.compact, curCompact);
+      gl.uniform1f(uBack.swarm, curSwarm);
+      gl.uniform1f(uBack.flash, curFlash);
       gl.bindVertexArray(backingVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -911,13 +1004,16 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(uGas.speak, curSpeak);
       gl.uniform1f(uGas.wavePhase, wavePhase);
       gl.uniform1f(uGas.pulse, pulseVal);
+      gl.uniform1f(uGas.compact, curCompact);
+      gl.uniform1f(uGas.swarm, curSwarm);
+      gl.uniform1f(uGas.flash, curFlash);
       gl.uniform2f(uGas.pointer, curPtrX, curPtrY);
       gl.uniform3fv(uGas.core, curCore);
       gl.uniform3fv(uGas.vein, curVein);
       gl.bindVertexArray(gasVao);
       gl.drawArrays(gl.POINTS, 0, GAS_COUNT);
 
-      // PASS 3A: 3-Region Folded Dust Body (translucent depth-shaded dust)
+      // PASS 3A: 3-Region Folded Liquid Dust Body (translucent depth-shaded dust)
       gl.useProgram(dustProg);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_3D, noiseTex);
@@ -933,6 +1029,10 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(uDust.wavePhase, wavePhase);
       gl.uniform1f(uDust.muted, curMuted);
       gl.uniform1f(uDust.pulse, pulseVal);
+      gl.uniform1f(uDust.compact, curCompact);
+      gl.uniform1f(uDust.swarm, curSwarm);
+      gl.uniform1f(uDust.swarmTime, swarmTime);
+      gl.uniform1f(uDust.flash, curFlash);
       gl.uniform2f(uDust.pointer, curPtrX, curPtrY);
       gl.uniform3f(uDust.lampPos, lampX, lampY, lampZ);
       gl.uniform3fv(uDust.dustDark, curDustDark);

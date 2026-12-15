@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import * as overview from "./sessionOverview";
 import { ReplyTurn, inlineFile, linkedFile } from "./replyFiles";
 import { getCachedSecret } from "./secrets";
@@ -174,6 +175,15 @@ export function getEnabledToolDefs(
       }
     );
   }
+
+  defs.push({
+    name: "run_system_check",
+    description: "Run Aegis's animated holographic system check and diagnostics sequence (compacts the orb 3 times with chimes, expands, swarms, and reports live audio, GPU, keychain, optics, and MCP status). Call this whenever the user asks to run a system check, diagnostics, or self-test.",
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+  });
 
   if (localStorage.getItem("aegis_tool_local_fs") !== "0") {
     defs.push(
@@ -614,6 +624,12 @@ export async function executeUnifiedTool(
       const result = await invoke<string>("open_url", { url });
       overview.activity(`Vercel · ${result}`);
       return { ok: true, result };
+    }
+
+    if (name === "run_system_check") {
+      await emit("run-system-check", true);
+      overview.activity("System check · Running full diagnostics sequence");
+      return { ok: true, result: "Animated system check sequence started. Audio, keychain, GPU, optics, and MCP diagnostics are being displayed on the orb HUD." };
     }
 
     if (name === "linear_action") {
