@@ -516,7 +516,29 @@ export class GeminiLiveEngine {
 
     try {
       await this.refreshMcpTools(false);
-      const ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: "v1beta" } });
+
+      // Google AI Studio now issues "AQ." Auth Keys alongside classic "AIza..." keys.
+      // Classic keys connect directly on v1beta; "AQ." keys exchange over HTTPS for an
+      // ephemeral Live WebSocket token (v1alpha auth_tokens/...) so BidiGenerateContent succeeds.
+      let ai: GoogleGenAI;
+      if (key.startsWith("AQ.")) {
+        const authClient = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: "v1alpha" } });
+        const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
+        const token = await authClient.authTokens.create({
+          config: {
+            uses: 1,
+            expireTime,
+            newSessionExpireTime,
+          },
+        });
+        if (!token?.name) {
+          throw new Error("Could not mint ephemeral Live token for AQ key");
+        }
+        ai = new GoogleGenAI({ apiKey: token.name, httpOptions: { apiVersion: "v1alpha" } });
+      } else {
+        ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: "v1beta" } });
+      }
       let opened = false;
       const captures = new Map<string | symbol, symbol>();
       const memorySuffix = await getMemoryPromptSuffix();
