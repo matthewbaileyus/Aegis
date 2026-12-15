@@ -167,8 +167,10 @@ async function readFileAsAttachment(file: File): Promise<UploadAttachment> {
 const IS_MAC = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || navigator.userAgent);
 const KEYCHAIN_LABEL = IS_MAC ? "macOS Keychain" : "Windows Credential Manager";
 
-export function PanelView({ panel }: { panel: string }) {
+export function PanelView({ panel, origin = "left" }: { panel: string; origin?: "left" | "right" }) {
   const [activeTheme, setActiveTheme] = useState<number>(() => Number(localStorage.getItem("aegis_theme") || "0"));
+  const [projOrigin, setProjOrigin] = useState<"left" | "right">(origin);
+  const [beamKey, setBeamKey] = useState(0);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [uploadNote, setUploadNote] = useState("");
@@ -372,8 +374,14 @@ export function PanelView({ panel }: { panel: string }) {
   useEffect(() => {
     const u1 = listen<number>("theme-changed", (e) => setActiveTheme(e.payload));
     const u3 = listen<string>("live-debug", (e) => setSavedMsg(e.payload));
-    return () => { u1.then((u) => u()); u3.then((u) => u()); };
-  }, []);
+    const u4 = listen<{ panel: string; origin: "left" | "right" }>("hud-reproject", (e) => {
+      if (e.payload?.panel === panel) {
+        if (e.payload.origin) setProjOrigin(e.payload.origin);
+        setBeamKey((k) => k + 1);
+      }
+    });
+    return () => { u1.then((u) => u()); u3.then((u) => u()); u4.then((u) => u()); };
+  }, [panel]);
 
   const selectModel = async (idx: number) => {
     setActiveTheme(idx);
@@ -532,7 +540,8 @@ export function PanelView({ panel }: { panel: string }) {
           pointerEvents: "none", zIndex: 99, display: dissolving ? "block" : "none"
         }}
       />
-      <div className="hud-shell" style={hudStyle}>
+      <div className={`hud-shell project-from-${projOrigin}`} style={hudStyle}>
+        <span key={beamKey} className="hud-beam" aria-hidden="true" />
         <span className="hud-corner tl" aria-hidden="true" />
         <span className="hud-corner tr" aria-hidden="true" />
         <span className="hud-corner bl" aria-hidden="true" />

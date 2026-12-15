@@ -180,13 +180,13 @@ out vec4 fragColor;
 
 void main() {
   float d = length(vUv);
-  // Base radius expands clearly when speaking and pulses gently when listening/thinking
-  float thinkPulse = sin(uWavePhase * 2.2) * 0.018 * uThink;
-  float radius = 0.41
-    + uListen * (0.015 + uVoice * 0.04)
-    + uThink * (0.01 + thinkPulse)
-    + uSpeak * (0.045 + uVoice * 0.065)
-    + uPulse * 0.03;
+  // Scaled 3x larger inside the 440x440 orb canvas (no orbiting moons needed)
+  float thinkPulse = sin(uWavePhase * 2.2) * 0.022 * uThink;
+  float radius = 0.64
+    + uListen * (0.02 + uVoice * 0.055)
+    + uThink * (0.015 + thinkPulse)
+    + uSpeak * (0.06 + uVoice * 0.085)
+    + uPulse * 0.04;
 
   float mask = 1.0 - smoothstep(radius * 0.15, radius * 1.22, d);
   float coreMask = 1.0 - smoothstep(0.0, radius * 0.88, d);
@@ -250,14 +250,14 @@ void main() {
   // Gentle hover attraction
   r2.xy += uPointer * 0.024;
 
-  // Perspective camera at z = 5.4, fov ~ 34 deg
-  float camZ = 5.4;
+  // Perspective camera closer (z = 3.45) for a commanding 3x holographic sphere
+  float camZ = 3.45;
   float f = 1.0 / tan(radians(17.0));
   float z = camZ - r2.z;
   vec2 ndc = (r2.xy * f) / z;
 
   gl_Position = vec4(ndc, 0.0, 1.0);
-  gl_PointSize = (17.0 + aRand.x * 24.0) * (1.0 + uSpeak * 0.16 + uVoice * 0.22) * uDpr * (4.8 / z);
+  gl_PointSize = (26.0 + aRand.x * 34.0) * (1.0 + uSpeak * 0.16 + uVoice * 0.22) * uDpr * (3.2 / z);
 
   float depthFade = smoothstep(-0.75, 0.75, r2.z);
   vAlpha = (0.034 + uListen * (0.015 + uVoice * 0.045) + uThink * 0.048 + uSpeak * (0.045 + uVoice * 0.065)) * (0.55 + 0.45 * depthFade);
@@ -395,8 +395,8 @@ void main() {
   float stir = exp(-ptrDist * ptrDist * 5.0) * 0.024;
   p.xy += vec2(-toPtr.y, toPtr.x) * stir;
 
-  // Perspective projection (camera at z = 5.4, fov = 34 deg)
-  float camZ = 5.4;
+  // Perspective projection (closer camera z = 3.45 for true 3x orb presence)
+  float camZ = 3.45;
   float f = 1.0 / tan(radians(17.0));
   float z = camZ - p.z;
   vec2 ndc = (p.xy * f) / z;
@@ -424,10 +424,10 @@ void main() {
   vSpark = aSpark;
   vRegion = region;
 
-  // Point size scaled cleanly for 260x260 HiDPI
+  // Point size scaled cleanly for 440x440 HiDPI 3x orb
   float isGlitter = step(0.86, aSpark);
-  float basePt = aMeta.z * (1.0 + isGlitter * 0.42) * (0.85 + vDepth * 0.42);
-  gl_PointSize = clamp(basePt * uDpr * (5.1 / z), 1.0, 6.5 * uDpr);
+  float basePt = aMeta.z * (1.35 + isGlitter * 0.55) * (0.85 + vDepth * 0.45);
+  gl_PointSize = clamp(basePt * uDpr * (3.45 / z), 1.2, 8.5 * uDpr);
 
   // Region & state alpha
   float regionAlpha = (region < 0.5) ? 0.62 : (region < 1.5) ? 0.42 : 0.28;
@@ -515,7 +515,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const SIZE = 260;
+    const SIZE = 440;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(SIZE * dpr);
     canvas.height = Math.round(SIZE * dpr);
@@ -540,7 +540,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
 
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const cx = 130, cy = 130, baseR = 46;
+        const cx = 220, cy = 220, baseR = 132;
         ctx.clearRect(0, 0, SIZE, SIZE);
         const nebula = ctx.createRadialGradient(cx, cy, 4, cx, cy, baseR * 1.65);
         nebula.addColorStop(0, pal.fallbackHex[0] + (st.micMuted ? "26" : "4d"));
@@ -972,8 +972,8 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       ref={canvasRef}
       style={{
         display: "block",
-        width: 260,
-        height: 260,
+        width: 440,
+        height: 440,
         pointerEvents: "none",
       }}
     />

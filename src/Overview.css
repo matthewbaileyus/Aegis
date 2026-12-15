@@ -10,13 +10,15 @@
 .session-card {
   position: relative;
   min-width: 0;
-  background: linear-gradient(155deg, rgba(13, 27, 50, 0.56), rgba(6, 14, 28, 0.68));
-  border: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.26);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, transparent 45%),
+    linear-gradient(155deg, rgba(14, 34, 62, 0.36), rgba(6, 16, 32, 0.46));
+  border: 1px solid rgba(var(--hud-rgb, 56, 189, 248), 0.3);
   border-radius: 14px;
   padding: 14px 16px;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.1) inset,
-    0 8px 24px rgba(0, 0, 0, 0.28);
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 8px 24px rgba(0, 0, 0, 0.22);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 

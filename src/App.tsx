@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { getCurrentWindow, currentMonitor, PhysicalPosition } from "@tauri-apps/api/window";
+import { getCurrentWindow, currentMonitor, PhysicalPosition, LogicalPosition } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
@@ -16,58 +16,107 @@ import "./App.css";
 
 const LazyPanelView = lazy(() => import("./PanelView").then((m) => ({ default: m.PanelView })));
 const LazyDustOrb = lazy(() => import("./DustOrb").then((m) => ({ default: m.DustOrb })));
-const LazyReplyMoons = lazy(() => import("./ReplyMoons").then((m) => ({ default: m.ReplyMoons })));
 
 type OrbState = "idle" | "listening" | "thinking" | "speaking";
 type ActiveEngine = GeminiLiveEngine | OpenAILiveEngine | ClaudeVoiceEngine;
 
 migrateAegisStorage();
 
-const MOONS = [
+const HUD_ACTIONS = [
   { id: "voice", label: "Mic", path: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3" },
-  { id: "vision", label: "Screen Vision", path: "M2 4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4Z M8 21h8 M12 17v4" },
-  { id: "upload", label: "Upload Files", path: "M12 5v14 M5 12h14" },
-  { id: "plugins", label: "Plug-ins", path: "M12 22v-5 M9 8V2 M15 8V2 M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" },
-  { id: "dashboard", label: "Dashboard", path: "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z" },
+  { id: "vision", label: "Vision", path: "M2 4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4Z M8 21h8 M12 17v4" },
+  { id: "upload", label: "Uplink", path: "M12 16V4 M7 9l5-5 5 5 M4 20h16" },
+  { id: "plugins", label: "Modules", path: "M12 22v-5 M9 8V2 M15 8V2 M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" },
+  { id: "dashboard", label: "HUD", path: "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z" },
 ];
-
-const MOON_BURST_COLORS: Record<string, { bright: string; glow: string }> = {
-  voice: { bright: "#f87171", glow: "#ef4444" },
-  vision: { bright: "#4ade80", glow: "#22c55e" },
-  upload: { bright: "#f3d5b5", glow: "#d4a373" },
-  plugins: { bright: "#fde047", glow: "#eab308" },
-  dashboard: { bright: "#67e8f9", glow: "#06b6d4" },
-};
 
 const MIC_OFF_PATH = "M2 2l20 20 M9 9v3a3 3 0 0 0 5.12 2.12 M15 9.34V5a3 3 0 0 0-5.94-.6 M17 16.95A7 7 0 0 1 5 12v-2 M19 10v2a7 7 0 0 1-.11 1.23 M12 19v3";
 
+/**
+ * Projects a translucent glass HUD window outward from the orb toward the center
+ * of the user's monitor (like Iron Man helmet visor panels emerging from the orb).
+ */
 async function openPanelWindow(panelId: string, title: string, width: number, height: number) {
   const label = `panel-${panelId}`;
+  let targetX: number | undefined;
+  let targetY: number | undefined;
+  let origin: "left" | "right" = "left";
+
+  try {
+    const orbWin = getCurrentWindow();
+    const [pos, size, monitor] = await Promise.all([
+      orbWin.outerPosition(),
+      orbWin.outerSize(),
+      currentMonitor(),
+    ]);
+    const scale = monitor?.scaleFactor || window.devicePixelRatio || 1;
+    const orbX = pos.x / scale;
+    const orbY = pos.y / scale;
+    const orbW = size.width / scale;
+    const orbH = size.height / scale;
+
+    const monX = monitor ? monitor.position.x / scale : 0;
+    const monY = monitor ? monitor.position.y / scale : 0;
+    const monW = monitor ? monitor.size.width / scale : window.screen.availWidth || 1920;
+    const monH = monitor ? monitor.size.height / scale : window.screen.availHeight || 1080;
+
+    const orbCenterX = orbX + orbW / 2;
+    const monCenterX = monX + monW / 2;
+    const gap = 14;
+    const pad = 20;
+
+    if (orbCenterX <= monCenterX) {
+      // Orb is on the left half -> project glass panel outward to the right (into line of sight)
+      origin = "left";
+      targetX = Math.round(Math.min(monX + monW - width - pad, orbX + orbW + gap));
+    } else {
+      // Orb is on the right half -> project glass panel outward to the left (into line of sight)
+      origin = "right";
+      targetX = Math.round(Math.max(monX + pad, orbX - width - gap));
+    }
+
+    const idealY = orbY + (orbH - height) / 2;
+    targetY = Math.round(Math.max(monY + pad, Math.min(monY + monH - height - pad - 40, idealY)));
+  } catch {
+    // Fallback to centered if monitor metrics are unavailable
+  }
+
   const existing = await WebviewWindow.getByLabel(label);
   if (existing) {
+    if (targetX !== undefined && targetY !== undefined) {
+      await existing.setPosition(new LogicalPosition(targetX, targetY)).catch(() => {});
+    }
     await existing.show();
     await existing.setFocus();
+    await emit("hud-reproject", { panel: panelId, origin }).catch(() => {});
     return;
   }
+
   new WebviewWindow(label, {
-    url: `index.html#${panelId}`,
+    url: `index.html#${panelId}?origin=${origin}`,
     title,
     width,
     height,
-    center: panelId === "dashboard",
+    x: targetX,
+    y: targetY,
+    center: targetX === undefined,
     decorations: false,
     transparent: true,
     alwaysOnTop: true,
+    shadow: false,
     resizable: panelId === "dashboard",
   });
 }
 
 export default function App() {
-  const hash = window.location.hash.replace("#", "");
-  if (hash) {
+  const rawHash = window.location.hash.replace("#", "");
+  if (rawHash) {
+    const [panelName, query] = rawHash.split("?");
+    const params = new URLSearchParams(query || "");
+    const origin = params.get("origin") === "right" ? "right" : "left";
     return (
       <Suspense fallback={null}>
-        <LazyPanelView panel={hash} />
+        <LazyPanelView panel={panelName} origin={origin} />
       </Suspense>
     );
   }
@@ -75,9 +124,6 @@ export default function App() {
 }
 
 function OrbApp() {
-
-  const replyAnchor = useRef<HTMLDivElement | null>(null);
-  const moonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [themeIndex, setThemeIndex] = useState<number>(() => Number(localStorage.getItem("aegis_theme") || "0"));
   const [micMuted, setMicMuted] = useState(false);
   const [visionActive, setVisionActive] = useState<boolean>(() => {
@@ -85,28 +131,23 @@ function OrbApp() {
     localStorage.setItem("aegis_tool_desktop_control", "0");
     return false;
   });
-  const [moonBurstKeys, setMoonBurstKeys] = useState<Record<string, number>>({});
-  const triggerMoonBurst = (id: string) => {
-    setMoonBurstKeys((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
-    stateRef.current.pulseTrigger += 1;
-  };
   const [orbState, setOrbState] = useState<OrbState>("listening");
-  const [hoveredMoon, setHoveredMoon] = useState<string | null>(null);
+  const [visorOpen, setVisorOpen] = useState(false);
+  const [visorPinned, setVisorPinned] = useState(false);
   const [statusNote, setStatusNote] = useState<string>("");
   const [ghostMode, setGhostMode] = useState<boolean>(false);
   const [hotkey, setHotkey] = useState<string>(() => localStorage.getItem("aegis_hotkey") || "CommandOrControl+Shift+G");
 
+  const hideTimerRef = useRef<number | null>(null);
   const savedSolidPosRef = useRef<{ x: number; y: number } | null>(null);
   const ghostModeRef = useRef<boolean>(false);
   const liveEngineRef = useRef<ActiveEngine | null>(null);
 
-  const stateRef = useRef<OrbLiveRefs & { orbitAngle: number; orbitR: number }>({
+  const stateRef = useRef<OrbLiveRefs>({
     themeIndex: Number(localStorage.getItem("aegis_theme") || "0"),
     micMuted: false,
     orbState: "listening",
     hovering: false,
-    orbitAngle: -Math.PI / 2,
-    orbitR: 83,
     audioLevel: 0,
     ghostMode: false,
     pointerX: 0,
@@ -126,6 +167,10 @@ function OrbApp() {
     const nextGhost = !ghostModeRef.current;
     ghostModeRef.current = nextGhost;
     setGhostMode(nextGhost);
+    if (nextGhost) {
+      setVisorOpen(false);
+      setVisorPinned(false);
+    }
 
     if (nextGhost) {
       try {
@@ -134,7 +179,7 @@ function OrbApp() {
         const monitor = await currentMonitor();
         const size = await win.outerSize();
         if (monitor) {
-          const snapX = monitor.position.x + monitor.size.width - size.width + 52;
+          const snapX = monitor.position.x + monitor.size.width - size.width + 95;
           const snapY = monitor.position.y + Math.round((monitor.size.height - size.height) / 2);
           await win.setPosition(new PhysicalPosition(snapX, snapY));
         }
@@ -210,7 +255,7 @@ function OrbApp() {
     const uMcp = listen("mcp-updated", () => { void liveEngineRef.current?.refreshMcpTools(true); });
     const uAec = listen("aec-changed", () => { void liveEngineRef.current?.reloadAudioInput(); });
     const uTrayGhost = listen("tray-toggle-ghost", () => { void toggleGhostMode(); });
-    const uTrayDash = listen("tray-open-dashboard", () => { void openPanelWindow("dashboard", "Aegis Dashboard", 760, 540); });
+    const uTrayDash = listen("tray-open-dashboard", () => { void openPanelWindow("dashboard", "Aegis Command HUD", 760, 540); });
     const uTheme = listen<number>("theme-changed", (e) => {
       setThemeIndex(e.payload);
       localStorage.setItem("aegis_theme", String(e.payload));
@@ -246,7 +291,7 @@ function OrbApp() {
       invoke<{ updateAvailable: boolean; latestVersion: string }>("check_for_updates")
         .then((info) => {
           if (info?.updateAvailable) {
-            setStatusNote(`Update v${info.latestVersion} ready — open Dashboard`);
+            setStatusNote(`Update v${info.latestVersion} ready — open HUD`);
             setTimeout(() => setStatusNote((cur) => (cur.includes("Update v") ? "" : cur)), 6000);
           }
         })
@@ -325,33 +370,29 @@ function OrbApp() {
     };
   }, [themeIndex]);
 
-  const updateMoonOrbits = (dt: number) => {
-    const targetR = stateRef.current.hovering ? 88 : 83;
-    stateRef.current.orbitR += (targetR - stateRef.current.orbitR) * Math.min(1, dt * 7.5);
-    const orbitR = stateRef.current.orbitR;
-    if (!stateRef.current.hovering) {
-      stateRef.current.orbitAngle += dt * 0.28;
-    }
-    MOONS.forEach((_, idx) => {
-      const el = moonRefs.current[idx];
-      if (!el) return;
-      const angle = stateRef.current.orbitAngle + (idx * Math.PI * 2) / MOONS.length;
-      const mx = Math.cos(angle) * orbitR;
-      const my = Math.sin(angle) * orbitR;
-      const position = `translate(${mx.toFixed(1)}px, ${my.toFixed(1)}px)`;
-      el.style.transform = position;
-      if (MOONS[idx].id === "upload" && replyAnchor.current) {
-        replyAnchor.current.style.transform = position + " rotate(" + angle + "rad)";
-        replyAnchor.current.style.setProperty("--upright", -angle + "rad");
-      }
-    });
-  };
-
   const theme = THEMES[themeIndex] || THEMES[0];
 
-  const handleMoonClick = async (id: string, label: string) => {
+  const showVisor = () => {
+    if (ghostMode) return;
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    setVisorOpen(true);
+  };
+
+  const scheduleHideVisor = () => {
+    if (visorPinned) return;
+    if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => {
+      setVisorOpen(false);
+      hideTimerRef.current = null;
+    }, 420);
+  };
+
+  const handleHudAction = async (id: string) => {
+    stateRef.current.pulseTrigger += 1;
     if (id === "voice") {
-      triggerMoonBurst("voice");
       const nextMuted = !micMuted;
       setMicMuted(nextMuted);
       setOrbState(nextMuted ? "idle" : "listening");
@@ -365,34 +406,31 @@ function OrbApp() {
       const ok = await liveEngineRef.current?.setVisionEnabled(nextVision);
       const finalState = nextVision ? Boolean(ok) : false;
       setVisionActive(finalState);
-      if (finalState) {
-        triggerMoonBurst("vision");
-      }
-      setStatusNote(finalState ? "Screen Vision + Control ON" : "Screen Vision OFF");
+      setStatusNote(finalState ? "Optics + Control ON" : "Optics OFF");
       setTimeout(() => setStatusNote(""), 1800);
       return;
     }
-    triggerMoonBurst(id);
     if (id === "dashboard") {
-      await openPanelWindow("dashboard", "Aegis Dashboard", 760, 540);
+      await openPanelWindow("dashboard", "Aegis Command HUD", 760, 540);
     } else if (id === "plugins") {
-      await openPanelWindow(id, label, 380, 520);
-    } else {
-      await openPanelWindow(id, label, 340, 380);
+      await openPanelWindow("plugins", "Aegis Module Matrix", 400, 540);
+    } else if (id === "upload") {
+      await openPanelWindow("upload", "Aegis Data Uplink", 360, 400);
     }
   };
 
   return (
     <div
+      className="orb-stage"
       style={{
-        position: "relative",
-        width: 260,
-        height: 260,
         opacity: ghostMode ? 0.2 : 1,
-        transition: "opacity 0.25s ease",
         pointerEvents: ghostMode ? "none" : "auto",
       }}
-      onMouseEnter={() => { if (!ghostMode) stateRef.current.hovering = true; }}
+      onMouseEnter={() => {
+        if (ghostMode) return;
+        stateRef.current.hovering = true;
+        showVisor();
+      }}
       onMouseMove={(e) => {
         if (ghostMode) return;
         const rect = e.currentTarget.getBoundingClientRect();
@@ -403,13 +441,14 @@ function OrbApp() {
         stateRef.current.hovering = false;
         stateRef.current.pointerX = 0;
         stateRef.current.pointerY = 0;
-        setHoveredMoon(null);
+        scheduleHideVisor();
       }}
     >
       <Suspense fallback={null}>
-        <LazyDustOrb liveRef={stateRef} onFrame={updateMoonOrbits} />
+        <LazyDustOrb liveRef={stateRef} />
       </Suspense>
 
+      {/* Large 3x Orb Interaction Hit Target: drag to move, click to pin/toggle HUD visor, double-click to switch AI core */}
       <div
         onMouseDown={(e) => {
           if (e.button === 0 && e.detail === 1) {
@@ -417,110 +456,98 @@ function OrbApp() {
             getCurrentWindow().startDragging().catch(() => {});
           }
         }}
+        onClick={(e) => {
+          if (e.detail === 1) {
+            const nextPin = !visorPinned;
+            setVisorPinned(nextPin);
+            setVisorOpen(true);
+          }
+        }}
         onDoubleClick={() => {
           const next = (themeIndex + 1) % THEMES.length;
           setThemeIndex(next);
           localStorage.setItem("aegis_theme", String(next));
           stateRef.current.pulseTrigger += 1;
+          setStatusNote(`Core: ${THEMES[next].name}`);
+          setTimeout(() => setStatusNote(""), 1800);
           void emit("theme-changed", next);
         }}
-        title="Drag to move • Double-click to switch Gemini / Claude / ChatGPT"
+        title="Drag to move • Click to pin HUD dock • Double-click to switch Gemini / Claude / ChatGPT"
         style={{
-          position: "absolute", left: "50%", top: "50%", width: 112, height: 112,
-          transform: "translate(-50%, -50%)", borderRadius: "50%", cursor: "grab", zIndex: 10
+          position: "absolute",
+          left: "50%",
+          top: 220,
+          width: 290,
+          height: 290,
+          transform: "translate(-50%, -50%)",
+          borderRadius: "50%",
+          cursor: "grab",
+          zIndex: 10,
         }}
       />
 
-      <Suspense fallback={null}>
-        <LazyReplyMoons hidden={ghostMode} anchor={replyAnchor} />
-      </Suspense>
-      {!ghostMode && MOONS.map((m, idx) => {
-        const isMutedMic = m.id === "voice" && micMuted;
-        const isLiveVision = m.id === "vision" && visionActive;
-        const moonColor = isMutedMic ? "#ef4444" : isLiveVision ? "#22c55e" : theme.accent;
-        const iconPath = isMutedMic ? MIC_OFF_PATH : m.path;
-        const moonLabel =
-          m.id === "voice"
-            ? (micMuted ? "Mic Muted" : "Mic Active")
-            : m.id === "vision"
-            ? (visionActive ? "Screen Vision + Control ON" : "Screen Vision")
-            : m.label;
+      {/* Iron Man Translucent Glass HUD Visor Bar (projects out of the orb on hover/click, fades away when idle) */}
+      {!ghostMode && (
+        <div
+          className={`visor-dock${visorOpen || visorPinned ? " open" : ""}`}
+          style={{
+            "--dock-accent": theme.accent,
+            "--dock-rgb": theme.rgb,
+          } as CSSProperties}
+          onMouseEnter={showVisor}
+          onMouseLeave={scheduleHideVisor}
+        >
+          {HUD_ACTIONS.map((act) => {
+            const isMutedMic = act.id === "voice" && micMuted;
+            const isLiveVision = act.id === "vision" && visionActive;
+            const iconPath = isMutedMic ? MIC_OFF_PATH : act.path;
+            const label =
+              act.id === "voice" ? (micMuted ? "Muted" : "Mic") :
+              act.id === "vision" ? (visionActive ? "Live" : "Vision") :
+              act.label;
 
-        return (
-          <button
-            key={m.id}
-            ref={(el) => { moonRefs.current[idx] = el; }}
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              void handleMoonClick(m.id, moonLabel);
-            }}
-            onMouseEnter={() => setHoveredMoon(moonLabel)}
-            onMouseLeave={() => setHoveredMoon(null)}
-            style={{
-              position: "absolute", left: "50%", top: "50%", width: 36, height: 36,
-              marginLeft: -18, marginTop: -18, borderRadius: "50%",
-              border: `2px solid ${moonColor}`,
-              backgroundColor: isMutedMic ? "#dc2626" : isLiveVision ? "#15803d" : "#0b1120",
-              opacity: 1, color: "#ffffff", display: "flex", alignItems: "center",
-              justifyContent: "center", cursor: "pointer",
-              boxShadow: isLiveVision ? undefined : `0 3px 12px rgba(0,0,0,0.85), 0 0 10px ${moonColor}`,
-              animation: isLiveVision ? "visionPulse 1.8s ease-in-out infinite" : "none",
-              zIndex: 15, padding: 0
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d={iconPath} />
-            </svg>
-            {(moonBurstKeys[m.id] || 0) > 0 && (
-              <span
-                key={moonBurstKeys[m.id]}
-                className="moon-starburst"
-                aria-hidden="true"
-                style={{
-                  "--burst-bright": MOON_BURST_COLORS[m.id]?.bright || theme.accent,
-                  "--burst-glow": MOON_BURST_COLORS[m.id]?.glow || theme.accent,
-                } as CSSProperties}
+            return (
+              <button
+                key={act.id}
+                type="button"
+                className={`visor-btn${isMutedMic ? " muted" : ""}${isLiveVision ? " vision-on" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.currentTarget.blur();
+                  void handleHudAction(act.id);
+                }}
               >
-                <span className="moon-starburst-ring" />
-                {Array.from({ length: 12 }, (_, rayIdx) => (
-                  <span
-                    key={rayIdx}
-                    className="moon-starburst-ray"
-                    style={{ "--ray-angle": `${rayIdx * 30}deg` } as CSSProperties}
-                  />
-                ))}
-              </span>
-            )}
-          </button>
-        );
-      })}
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={iconPath} />
+                </svg>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {(hoveredMoon || statusNote) && (
-        <div style={{
-          position: "absolute", bottom: 4, left: "50%", transform: "translateX(-50%)",
-          padding: "4px 12px", borderRadius: 999,
-          background: "linear-gradient(155deg, rgba(8, 18, 36, 0.84), rgba(4, 10, 22, 0.88))",
-          backdropFilter: "blur(14px)",
-          border: `1px solid ${
-            (hoveredMoon || statusNote).includes("Muted")
-              ? "#ef4444"
-              : (hoveredMoon || statusNote).includes("Screen Vision + Control ON")
-              ? "#22c55e"
-              : theme.accent
-          }`,
-          boxShadow: `0 0 14px ${
-            (hoveredMoon || statusNote).includes("Muted")
-              ? "rgba(239, 68, 68, 0.4)"
-              : (hoveredMoon || statusNote).includes("Screen Vision + Control ON")
-              ? "rgba(34, 197, 94, 0.4)"
-              : theme.accent + "55"
-          }, 0 1px 0 rgba(255,255,255,0.16) inset`,
-          color: "#f0f9ff", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em",
-          textTransform: "uppercase", fontFamily: "Segoe UI Variable, Segoe UI, sans-serif",
-          whiteSpace: "nowrap", pointerEvents: "none", zIndex: 20
-        }}>
-          {hoveredMoon || statusNote}
+      {statusNote && (
+        <div
+          className="visor-status-pill"
+          style={{
+            border: `1px solid ${
+              statusNote.includes("Muted")
+                ? "rgba(239, 68, 68, 0.85)"
+                : statusNote.includes("Optics + Control ON")
+                ? "rgba(34, 197, 94, 0.85)"
+                : `rgba(${theme.rgb}, 0.72)`
+            }`,
+            boxShadow: `0 0 18px ${
+              statusNote.includes("Muted")
+                ? "rgba(239, 68, 68, 0.42)"
+                : statusNote.includes("Optics + Control ON")
+                ? "rgba(34, 197, 94, 0.42)"
+                : `rgba(${theme.rgb}, 0.36)`
+            }, 0 1px 0 rgba(255,255,255,0.22) inset`,
+          }}
+        >
+          {statusNote}
         </div>
       )}
     </div>

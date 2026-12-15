@@ -8,80 +8,170 @@ html, body, #root {
   user-select: none;
 }
 
+/* ==========================================================================
+   AEGIS // Iron Man Helmet Glass Visor Dock (emerges from the 3x Orb)
+   ========================================================================== */
+
+.orb-stage {
+  position: relative;
+  width: 460px;
+  height: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  transition: opacity 0.3s ease;
+}
+
+.visor-dock {
+  --dock-accent: #38bdf8;
+  --dock-rgb: 56, 189, 248;
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(var(--dock-rgb), 0.1) 100%),
+    linear-gradient(170deg, rgba(10, 26, 48, 0.56) 0%, rgba(6, 16, 32, 0.62) 100%);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid rgba(var(--dock-rgb), 0.52);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.26) inset,
+    0 -1px 0 rgba(var(--dock-rgb), 0.2) inset,
+    0 0 26px rgba(var(--dock-rgb), 0.28),
+    0 14px 32px rgba(0, 0, 0, 0.45);
+  transform-origin: center top;
+  transform: translateX(-50%) translateY(-14px) scale(0.84) perspective(700px) rotateX(18deg);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.visor-dock.open {
+  transform: translateX(-50%) translateY(0) scale(1) perspective(700px) rotateX(0deg);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Luminous top glass beam on visor dock */
+.visor-dock::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 16%;
+  right: 16%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(var(--dock-rgb), 0.95), #ffffff, rgba(var(--dock-rgb), 0.95), transparent);
+  box-shadow: 0 0 10px rgba(var(--dock-rgb), 0.9);
+  pointer-events: none;
+}
+
+.visor-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 56px;
+  height: 48px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--dock-rgb), 0.26);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(var(--dock-rgb), 0.06));
+  color: #eaf6ff;
+  cursor: pointer;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.visor-btn:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(160deg, rgba(var(--dock-rgb), 0.28), rgba(var(--dock-rgb), 0.12));
+  border-color: rgba(var(--dock-rgb), 0.85);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.32) inset,
+    0 0 18px rgba(var(--dock-rgb), 0.45);
+}
+
+.visor-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.visor-btn span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(218, 240, 255, 0.88);
+}
+
+.visor-btn.muted {
+  border-color: rgba(248, 113, 113, 0.85);
+  background: linear-gradient(160deg, rgba(239, 68, 68, 0.36), rgba(127, 29, 29, 0.48));
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.48), 0 1px 0 rgba(255, 255, 255, 0.24) inset;
+}
+
+.visor-btn.vision-on {
+  border-color: rgba(74, 222, 128, 0.9);
+  background: linear-gradient(160deg, rgba(34, 197, 94, 0.34), rgba(20, 83, 45, 0.48));
+  animation: visionPulse 2.2s ease-in-out infinite;
+}
+
 @keyframes visionPulse {
   0%, 100% {
-    box-shadow: 0 0 10px #22c55e, 0 0 22px rgba(34, 197, 94, 0.85), 0 0 34px rgba(34, 197, 94, 0.45);
+    box-shadow: 0 0 12px rgba(34, 197, 94, 0.65), 0 0 24px rgba(34, 197, 94, 0.35), 0 1px 0 rgba(255, 255, 255, 0.28) inset;
   }
   50% {
-    box-shadow: 0 0 16px #4ade80, 0 0 32px rgba(74, 222, 128, 1), 0 0 48px rgba(34, 197, 94, 0.65);
+    box-shadow: 0 0 18px rgba(74, 222, 128, 0.95), 0 0 34px rgba(34, 197, 94, 0.55), 0 1px 0 rgba(255, 255, 255, 0.36) inset;
   }
 }
 
-.moon-starburst {
+.visor-status-pill {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.moon-starburst-ring {
-  position: absolute;
+  top: 10px;
   left: 50%;
-  top: 50%;
-  width: 36px;
-  height: 36px;
-  margin-left: -18px;
-  margin-top: -18px;
-  border-radius: 50%;
-  border: 2px solid var(--burst-bright, #4ade80);
-  box-shadow: 0 0 12px var(--burst-glow, #22c55e), inset 0 0 8px var(--burst-bright, #86efac);
-  animation: moonBurstRing 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.moon-starburst-ray {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 2.5px;
-  height: 14px;
-  margin-left: -1.25px;
-  margin-top: -7px;
+  transform: translateX(-50%);
+  padding: 5px 14px;
   border-radius: 999px;
-  background: linear-gradient(to top, transparent, var(--burst-bright, #4ade80) 55%, #ffffff 100%);
-  box-shadow: 0 0 6px var(--burst-glow, #22c55e);
-  transform-origin: center center;
-  animation: moonBurstRay 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(8, 22, 42, 0.64));
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  color: #f0f9ff;
+  font-family: "Cascadia Code", "Consolas", "Segoe UI", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 26;
+  animation: pillFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@keyframes moonBurstRing {
-  0% {
-    transform: scale(0.85);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(2.45);
-    opacity: 0;
-  }
-}
-
-@keyframes moonBurstRay {
-  0% {
-    transform: rotate(var(--ray-angle)) translateY(-14px) scaleY(0.5);
-    opacity: 1;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    transform: rotate(var(--ray-angle)) translateY(-38px) scaleY(1.25);
-    opacity: 0;
-  }
+@keyframes pillFadeIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(4px) scale(0.95); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .moon-starburst-ring,
-  .moon-starburst-ray {
+  .visor-dock,
+  .visor-btn,
+  .visor-status-pill {
     animation: none;
-    opacity: 0;
+    transition: opacity 0.15s ease;
   }
 }
