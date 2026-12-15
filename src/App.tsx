@@ -11,7 +11,7 @@ import type { OpenAILiveEngine } from "./openaiLive";
 import type { ClaudeVoiceEngine } from "./claudeVoice";
 import { THEMES, migrateAegisStorage } from "./themes";
 import { getCachedSecret, hydrateSecrets } from "./secrets";
-import type { OrbLiveRefs } from "./DustOrb";
+import type { OrbLiveRefs, OrbStyleId } from "./DustOrb";
 import { runSystemCheckSequence } from "./systemCheck";
 import type { SystemCheckReport } from "./systemCheck";
 import "./App.css";
@@ -128,6 +128,10 @@ export default function App() {
 
 function OrbApp() {
   const [themeIndex, setThemeIndex] = useState<number>(() => Number(localStorage.getItem("aegis_theme") || "0"));
+  const [orbStyle, setOrbStyle] = useState<OrbStyleId>(() => {
+    const saved = localStorage.getItem("aegis_orb_style");
+    return saved === "kalmex" || saved === "gyro" ? saved : "nebula";
+  });
   const [micMuted, setMicMuted] = useState(false);
   const [visionActive, setVisionActive] = useState<boolean>(() => {
     localStorage.setItem("aegis_vision", "0");
@@ -152,6 +156,7 @@ function OrbApp() {
 
   const stateRef = useRef<OrbLiveRefs>({
     themeIndex: Number(localStorage.getItem("aegis_theme") || "0"),
+    orbStyle: (localStorage.getItem("aegis_orb_style") as OrbStyleId) || "nebula",
     micMuted: false,
     orbState: "listening",
     hovering: false,
@@ -167,11 +172,12 @@ function OrbApp() {
 
   useEffect(() => {
     stateRef.current.themeIndex = themeIndex;
+    stateRef.current.orbStyle = orbStyle;
     stateRef.current.micMuted = micMuted;
     stateRef.current.orbState = orbState;
     stateRef.current.ghostMode = ghostMode;
     visionActiveRef.current = visionActive;
-  }, [themeIndex, micMuted, orbState, ghostMode, visionActive]);
+  }, [themeIndex, orbStyle, micMuted, orbState, ghostMode, visionActive]);
 
   const triggerSystemCheck = async () => {
     if (sysCheckRunningRef.current) return;
@@ -194,12 +200,13 @@ function OrbApp() {
           stateRef.current.checkFlash = v.flash;
         },
         onPhaseText: (text) => setStatusNote(text),
+        onProgress: (partial) => setDiagReport(partial),
       });
       setDiagReport(report);
       diagTimerRef.current = window.setTimeout(() => {
         setDiagReport(null);
-        setStatusNote((cur) => (cur.includes("SYSTEM CHECK") ? "" : cur));
-      }, 7500);
+        setStatusNote((cur) => (cur.includes("SYSTEM") ? "" : cur));
+      }, 8500);
     } finally {
       stateRef.current.checkCompact = 0;
       stateRef.current.checkSwarm = 0;
@@ -314,6 +321,12 @@ function OrbApp() {
       setTimeout(() => setStatusNote(""), 2400);
       void liveEngineRef.current?.sendUploadedFiles(attachments, note);
     });
+    const uOrbStyle = listen<OrbStyleId>("orb-style-changed", (e) => {
+      const nextStyle = e.payload === "kalmex" || e.payload === "gyro" ? e.payload : "nebula";
+      setOrbStyle(nextStyle);
+      localStorage.setItem("aegis_orb_style", nextStyle);
+      stateRef.current.pulseTrigger += 1;
+    });
     const uSysCheck = listen("run-system-check", () => { void triggerSystemCheck(); });
     return () => {
       uKeys.then((u) => u());
@@ -328,6 +341,7 @@ function OrbApp() {
       uTrayDash.then((u) => u());
       uTheme.then((u) => u());
       uFiles.then((u) => u());
+      uOrbStyle.then((u) => u());
       uSysCheck.then((u) => u());
       stopOverview();
     };
@@ -595,7 +609,12 @@ function OrbApp() {
           } as CSSProperties}
         >
           <div className="diag-head">
-            <strong>{diagReport.allNominal ? "SYSTEM CHECK // ALL NOMINAL" : "SYSTEM CHECK // ATTENTION"}</strong>
+            <strong>SYSTEM CHECK</strong>
+            <span className="diag-counter">
+              {diagReport.items.length === 0
+                ? "Starting checks..."
+                : `${diagReport.passedCount} of ${diagReport.totalCount} passed`}
+            </span>
             <button
               type="button"
               className="diag-close"
@@ -606,17 +625,29 @@ function OrbApp() {
               aria-label="Dismiss diagnostics"
             >×</button>
           </div>
-          <div className="diag-grid">
+          <div className="diag-progress">
+            <div
+              className="diag-progress-fill"
+              style={{ width: `${Math.round((diagReport.items.length / Math.max(1, diagReport.totalCount)) * 100)}%` }}
+            />
+          </div>
+          <div className="diag-list">
             {diagReport.items.map((item) => (
-              <div key={item.label} className="diag-row">
-                <span className="diag-label">
-                  <span className={`diag-dot${item.ok ? "" : " warn"}`} />
-                  {item.label}
-                </span>
-                <span className="diag-val" title={item.value}>{item.value}</span>
+              <div key={item.label} className="diag-item">
+                <div className="diag-item-left">
+                  <span className={`diag-check${item.ok ? "" : " warn"}`}>{item.ok ? "✓" : "!"}</span>
+                  <span className="diag-name">{item.label}</span>
+                  <span className="diag-detail" title={item.value}>· {item.value}</span>
+                </div>
+                <span className={`diag-pill${item.ok ? "" : " warn"}`}>{item.ok ? "Passed" : "Check"}</span>
               </div>
             ))}
           </div>
+          {diagReport.completed && (
+            <div className={`diag-clear-banner${diagReport.allNominal ? "" : " warn"}`}>
+              {diagReport.allNominal ? "SYSTEM CLEAR" : "CHECK COMPLETE · ATTENTION"}
+            </div>
+          )}
         </div>
       )}
 

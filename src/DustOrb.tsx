@@ -2,9 +2,11 @@ import { useEffect, useRef } from "react";
 import type { MutableRefObject } from "react";
 
 export type OrbVisualState = "idle" | "listening" | "thinking" | "speaking";
+export type OrbStyleId = "nebula" | "kalmex" | "gyro";
 
 export interface OrbLiveRefs {
   themeIndex: number;
+  orbStyle?: OrbStyleId;
   micMuted: boolean;
   orbState: OrbVisualState;
   hovering: boolean;
@@ -183,6 +185,8 @@ uniform float uPulse;
 uniform float uCompact;
 uniform float uSwarm;
 uniform float uFlash;
+uniform float uStyleKalmex;
+uniform float uStyleGyro;
 out vec4 fragColor;
 
 void main() {
@@ -220,17 +224,29 @@ void main() {
     + uFlash * 0.95
   );
 
+  // Kalmex Dual-Tone Crisp Halo Ring (gold/amber arc fading into electric theme cyan around perimeter)
+  float kalmexRingDist = abs(d - (radius * 1.05));
+  float kalmexRing = exp(-kalmexRingDist * kalmexRingDist * 680.0) * uStyleKalmex * (0.85 + uVoice * 0.35 + uSpeak * 0.25);
+  float ang = atan(vUv.y, vUv.x);
+  float goldArc = smoothstep(-0.35, 0.85, cos(ang - 2.35 - uTime * 0.25));
+  vec3 kalmexRingCol = mix(uVeinColor * 1.25, vec3(1.0, 0.72, 0.18), goldArc * 0.75);
+
+  // Mira Gyroscope luminous inner core glow
+  float gyroCore = exp(-rNorm * rNorm * 5.2) * uStyleGyro * (0.55 + uVoice * 0.45 + uSpeak * 0.3);
+
   // During swarm, soften the membrane slightly so zooming digital bee trails pop
   float swarmFade = 1.0 - uSwarm * 0.35;
   float alpha = clamp(
-    (sphereMask * (0.48 + uEnergy * 0.10 + uSpeak * 0.07 + uCompact * 0.26) + fresnel * 0.36 + haloRing * 0.42) * swarmFade,
+    (sphereMask * (0.46 + uEnergy * 0.10 + uSpeak * 0.07 + uCompact * 0.26) + fresnel * 0.34 + haloRing * 0.42 + kalmexRing * 0.88 + gyroCore * 0.5) * swarmFade,
     0.0,
-    0.96
+    0.97
   );
 
   vec3 coreTint = mix(uCoreColor * 0.48, uVeinColor * 0.9, clamp(uSpeak * 0.42 + uThink * 0.45 + uVoice * 0.42 + uCompact * 0.72 + uFlash * 0.7, 0.0, 1.0));
   vec3 col = mix(uBackingColor, coreTint, coreMask * (0.50 + uEnergy * 0.22 + uSpeak * 0.22 + uCompact * 0.35));
   col += uVeinColor * (fresnel * (0.48 + uListen * 0.3 + uSpeak * 0.35) + haloRing * 0.85);
+  col += kalmexRingCol * kalmexRing * 1.25;
+  col += mix(uVeinColor, vec3(0.95, 0.92, 1.0), 0.55) * gyroCore * 1.1;
   col += vec3(0.88, 0.96, 1.0) * caustic * 0.34;
 
   fragColor = vec4(col * alpha, alpha);
@@ -355,6 +371,7 @@ uniform float uCompact;   // 0..0.68 system check compaction
 uniform float uSwarm;     // 0..1 system check digital bee swarm
 uniform float uSwarmTime; // high-speed phase for zooming bee orbits
 uniform float uFlash;     // 0..1 rapid expansion shockwave
+uniform float uStyleGyro; // 0..1 Mira multi-ring gyroscope style weight
 uniform vec2 uPointer;    // hover stir -1..1
 uniform vec3 uLampPos;    // internal orbiting light position
 
@@ -423,6 +440,26 @@ void main() {
   vec3 curl = (n1.gba - 0.5) * 2.0;
   vec3 tangent = curl - n * dot(curl, n);
   vec3 pos = n * r + tangent * (0.045 + uEnergy * 0.028 + uVoice * 0.038) * (1.0 - uCompact * 0.6);
+
+  // Mira Gyroscope Style: sculpts 70% of particles into 3 intersecting luminous 3D orbital ribbons around a core
+  if (uStyleGyro > 0.001) {
+    float bandSel = fract(phase * 3.0);
+    float ringIdx = floor(bandSel * 3.0);
+    float ang = phase * 6.28318 + uRotY * (ringIdx == 0.0 ? 1.5 : ringIdx == 1.0 ? -1.25 : 1.05);
+    float ringR = (0.64 + (aSpark - 0.5) * 0.08 + uVoice * 0.08) * (1.0 - uCompact * 0.68);
+    vec3 ringP = vec3(cos(ang) * ringR, sin(ang * 2.0) * 0.035, sin(ang) * ringR);
+    // Tilt each of the 3 orbital rings at distinct gyroscopic planes
+    float tiltA = ringIdx == 0.0 ? 0.55 : ringIdx == 1.0 ? -0.95 : 1.38;
+    float tiltB = ringIdx == 0.0 ? 0.25 : ringIdx == 1.0 ? 1.15 : -0.75;
+    float ca = cos(tiltA), sa = sin(tiltA);
+    float cb = cos(tiltB), sb = sin(tiltB);
+    vec3 g1 = vec3(ringP.x, ringP.y * ca - ringP.z * sa, ringP.y * sa + ringP.z * ca);
+    vec3 g2 = vec3(g1.x * cb - g1.y * sb, g1.x * sb + g1.y * cb, g1.z);
+    // Inner 28% stays as a luminous compact core sphere
+    vec3 coreP = n * (0.28 + uVoice * 0.06) * (1.0 - uCompact * 0.55);
+    vec3 gyroPos = (region > 0.5) ? coreP : g2;
+    pos = mix(pos, gyroPos, uStyleGyro);
+  }
 
   // System Check "Digital Bee Swarm": particles break into rapid criss-crossing 3D orbital filaments
   if (uSwarm > 0.001) {
@@ -784,6 +821,8 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       compact: gl.getUniformLocation(backingProg, "uCompact"),
       swarm: gl.getUniformLocation(backingProg, "uSwarm"),
       flash: gl.getUniformLocation(backingProg, "uFlash"),
+      styleKalmex: gl.getUniformLocation(backingProg, "uStyleKalmex"),
+      styleGyro: gl.getUniformLocation(backingProg, "uStyleGyro"),
     };
     const uGas = {
       time: gl.getUniformLocation(gasProg, "uTime"),
@@ -820,6 +859,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       swarm: gl.getUniformLocation(dustProg, "uSwarm"),
       swarmTime: gl.getUniformLocation(dustProg, "uSwarmTime"),
       flash: gl.getUniformLocation(dustProg, "uFlash"),
+      styleGyro: gl.getUniformLocation(dustProg, "uStyleGyro"),
       pointer: gl.getUniformLocation(dustProg, "uPointer"),
       lampPos: gl.getUniformLocation(dustProg, "uLampPos"),
       dustDark: gl.getUniformLocation(dustProg, "uDustDark"),
@@ -847,6 +887,8 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     let curCompact = 0;
     let curSwarm = 0;
     let curFlash = 0;
+    let curStyleKalmex = liveRef.current.orbStyle === "kalmex" ? 1 : 0;
+    let curStyleGyro = liveRef.current.orbStyle === "gyro" ? 1 : 0;
     let curPtrX = 0;
     let curPtrY = 0;
     let pulseVal = 0;
@@ -935,6 +977,12 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       if (targetFlash > curFlash) curFlash = targetFlash;
       else curFlash = Math.max(0, curFlash - dt * 2.4);
 
+      // Smooth morphing between Orb Visual Styles (Nebula / Kalmex Halo Ring / Mira Gyroscope)
+      const targetKalmex = st.orbStyle === "kalmex" ? 1 : 0;
+      const targetGyro = st.orbStyle === "gyro" ? 1 : 0;
+      curStyleKalmex += (targetKalmex - curStyleKalmex) * stateSmooth;
+      curStyleGyro += (targetGyro - curStyleGyro) * stateSmooth;
+
       const pal = PALETTES[st.themeIndex] || PALETTES[0];
       const mutedMix = curMuted * 0.48;
       const targetVein: [number, number, number] = [
@@ -988,6 +1036,8 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(uBack.compact, curCompact);
       gl.uniform1f(uBack.swarm, curSwarm);
       gl.uniform1f(uBack.flash, curFlash);
+      gl.uniform1f(uBack.styleKalmex, curStyleKalmex);
+      gl.uniform1f(uBack.styleGyro, curStyleGyro);
       gl.bindVertexArray(backingVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -1033,6 +1083,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(uDust.swarm, curSwarm);
       gl.uniform1f(uDust.swarmTime, swarmTime);
       gl.uniform1f(uDust.flash, curFlash);
+      gl.uniform1f(uDust.styleGyro, curStyleGyro);
       gl.uniform2f(uDust.pointer, curPtrX, curPtrY);
       gl.uniform3f(uDust.lampPos, lampX, lampY, lampZ);
       gl.uniform3fv(uDust.dustDark, curDustDark);

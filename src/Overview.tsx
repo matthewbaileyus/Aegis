@@ -13,6 +13,14 @@ const labels = { muted: "Microphone muted", standby: "Standby", connecting: "Con
 const clock = (time: number) => new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
 const duration = (ms: number | null) => ms === null ? "—" : ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(1) + " s";
 
+function classifyActivity(msg: string): { label: string; cls: string } {
+  const m = msg.toLowerCase();
+  if (m.includes("fail") || m.includes("error") || m.includes("blocked") || m.includes("not valid")) return { label: "Failed", cls: "err" };
+  if (m.includes("warn") || m.includes("muted") || m.includes("key")) return { label: "Check", cls: "warn" };
+  if (m.includes("connected") || m.includes("active") || m.includes("saved") || m.includes("passed") || m.includes("on")) return { label: "Passed", cls: "ok" };
+  return { label: "Event", cls: "" };
+}
+
 export function SessionOverview({ theme }: { theme: string }) {
   const [state, setState] = useState<Overview | null>(null);
   const [preview, setPreview] = useState<ReplyFile | null>(null);
@@ -67,7 +75,10 @@ export function SessionOverview({ theme }: { theme: string }) {
     </section>
     <section className="session-card"><h2>Recent activity</h2>
       {!state.activity.length && <p>Session events will appear here.</p>}
-      <ol>{state.activity.slice(0, expanded ? 50 : 5).map(row => <li key={row.id}><time>{clock(row.time)}</time><span>{row.message}</span></li>)}</ol>
+      <ol>{state.activity.slice(0, expanded ? 50 : 5).map(row => {
+        const badge = classifyActivity(row.message);
+        return <li key={row.id}><time>{clock(row.time)}</time><span>{row.message}</span><span className={`activity-pill ${badge.cls}`}>{badge.label}</span></li>;
+      })}</ol>
       {state.activity.length > 5 && <button onClick={() => setExpanded(!expanded)}>{expanded ? "Show latest five" : "Show earlier events"}</button>}
     </section>
     <section className="session-card"><h2>Response timing</h2>
@@ -202,6 +213,118 @@ export function TranscriptView({ accent }: { accent: string }) {
             );
           })}
           <div ref={bottomRef} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface MemoryRecord {
+  id: string;
+  text: string;
+  createdAt: number;
+}
+
+export function MemoryView() {
+  const [items, setItems] = useState<MemoryRecord[]>([]);
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState("");
+
+  const refresh = async () => {
+    try {
+      const list = await invoke<MemoryRecord[]>("memory_list");
+      setItems(Array.isArray(list) ? list : []);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void refresh(); }, []);
+
+  const addMemory = async () => {
+    const text = draft.trim();
+    if (!text) return;
+    try {
+      await invoke("memory_save", { text });
+      setDraft("");
+      setStatus("Saved to long-term memory");
+      setTimeout(() => setStatus(""), 2200);
+      await refresh();
+    } catch (err) {
+      setStatus("Error: " + String(err).slice(0, 50));
+    }
+  };
+
+  const removeMemory = async (id: string) => {
+    try {
+      await invoke("memory_delete", { id });
+      setItems((prev) => prev.filter((x) => x.id !== id));
+    } catch {}
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div>
+          <div className="hud-section-title">Persistent Personal Memory ({items.length})</div>
+          <div className="hud-section-sub">Inspect, add, or erase facts Aegis remembers across restarts.</div>
+        </div>
+        <button type="button" className="hud-btn-ghost" onClick={() => { void refresh(); }} style={{ padding: "4px 10px", fontSize: 10 }}>
+          Refresh
+        </button>
+      </div>
+
+      <div style={{ display: "flex", gap: 8 }}>
+        <input
+          type="text"
+          className="hud-input"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") void addMemory(); }}
+          placeholder="Add a preference or fact (e.g. Keep answers short)..."
+        />
+        <button
+          type="button"
+          className="hud-btn-primary"
+          disabled={!draft.trim()}
+          onClick={() => { void addMemory(); }}
+          style={{ width: "auto", padding: "8px 16px", flexShrink: 0 }}
+        >
+          Save
+        </button>
+      </div>
+
+      {status && <div className="hud-toast">{status}</div>}
+
+      {loading ? (
+        <div className="hud-card" style={{ textAlign: "center", color: "rgba(176, 206, 236, 0.78)" }}>Loading memory vault…</div>
+      ) : items.length === 0 ? (
+        <div className="hud-card" style={{ padding: 24, textAlign: "center", color: "rgba(176, 206, 236, 0.78)" }}>
+          No saved memories yet. Tell Aegis &ldquo;Remember that…&rdquo; or add one above.
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {items.slice().reverse().map((m) => (
+            <div key={m.id} className="hud-row">
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 12.5, color: "#f0f9ff", overflowWrap: "anywhere" }}>{m.text}</div>
+                <div className="hud-section-sub" style={{ fontFamily: "Consolas, monospace", fontSize: 10 }}>
+                  {new Date(m.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })} · {clock(m.createdAt)}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="hud-btn-ghost"
+                onClick={() => { void removeMemory(m.id); }}
+                style={{ padding: "4px 9px", fontSize: 10, borderColor: "rgba(248, 113, 113, 0.45)", color: "#fecaca" }}
+              >
+                Erase
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

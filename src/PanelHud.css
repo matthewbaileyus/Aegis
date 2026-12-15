@@ -23,7 +23,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 6px;
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
   color: #f0f9ff;
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   /* True translucent Iron Man helmet liquid glass */
@@ -245,6 +246,30 @@
   white-space: nowrap;
 }
 
+.hud-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+  color: #e8f7ff;
+  margin-left: auto;
+  margin-right: 10px;
+  white-space: nowrap;
+}
+.hud-clock-time {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--hud-accent);
+  text-shadow: 0 0 10px rgba(var(--hud-rgb), 0.55);
+}
+.hud-clock-date {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(176, 210, 240, 0.78);
+}
+
 .hud-close {
   width: 28px;
   height: 28px;
@@ -363,7 +388,8 @@
     linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, transparent 45%),
     linear-gradient(155deg, rgba(14, 34, 62, 0.36), rgba(7, 18, 36, 0.44));
   border: 1px solid rgba(var(--hud-rgb), 0.28);
-  border-radius: 14px;
+  border-radius: 4px;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
   padding: 12px 14px;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.16) inset,

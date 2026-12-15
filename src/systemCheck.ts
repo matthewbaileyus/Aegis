@@ -7,10 +7,14 @@ export interface DiagnosticItem {
   label: string;
   value: string;
   ok: boolean;
+  checked?: boolean;
 }
 
 export interface SystemCheckReport {
   items: DiagnosticItem[];
+  passedCount: number;
+  totalCount: number;
+  completed: boolean;
   allNominal: boolean;
   spokenSummary: string;
   timestamp: number;
@@ -318,7 +322,13 @@ export async function collectSystemDiagnostics(opts: {
     if (Array.isArray(tools)) mcpToolCount = tools.length;
   } catch {}
 
-  let versionVal = "v0.1.6";
+  let memoryCount = 0;
+  try {
+    const mems = await invoke<any[]>("memory_list");
+    if (Array.isArray(mems)) memoryCount = mems.length;
+  } catch {}
+
+  let versionVal = "v0.1.6 (Latest)";
   let versionOk = true;
   try {
     const upd = await invoke<{
@@ -328,7 +338,7 @@ export async function collectSystemDiagnostics(opts: {
     }>("check_for_updates");
     if (upd) {
       versionVal = upd.updateAvailable
-        ? `v${upd.currentVersion} → v${upd.latestVersion} available`
+        ? `v${upd.currentVersion} → v${upd.latestVersion}`
         : `v${upd.currentVersion} (Latest)`;
       versionOk = !upd.updateAvailable;
     }
@@ -336,50 +346,23 @@ export async function collectSystemDiagnostics(opts: {
 
   const aecOn = isSystemAecEnabled();
   const items: DiagnosticItem[] = [
-    {
-      label: "NEURAL CORE",
-      value: activeHasKey
-        ? `${activeTheme.name} · ${keyCount}/3 Keys Encrypted`
-        : `${activeTheme.name} · Key Needed`,
-      ok: activeHasKey,
-    },
-    {
-      label: "AUDIO & AEC",
-      value: opts.micMuted
-        ? "Microphone Muted"
-        : aecOn
-          ? "Mic Live · WASAPI AEC Active"
-          : "Mic Live · Standard Audio",
-      ok: !opts.micMuted,
-    },
-    {
-      label: "OPTICS",
-      value: opts.visionActive ? "Screen Vision LIVE" : "Privacy Lock Secured (OFF)",
-      ok: true,
-    },
-    {
-      label: "RENDER GPU",
-      value: hasWebGL2
-        ? `WebGL 2 Active · ${Math.round((window.devicePixelRatio || 1) * 100)}% DPI`
-        : "2D Canvas Fallback",
-      ok: hasWebGL2,
-    },
-    {
-      label: "MODULE BUS",
-      value: `${enabledBuiltins} Built-in · ${mcpToolCount} MCP Tools`,
-      ok: true,
-    },
-    {
-      label: "BUILD",
-      value: versionVal,
-      ok: versionOk,
-    },
+    { label: "Deploy · version", value: versionVal, ok: versionOk, checked: true },
+    { label: "PC bridge", value: "Tauri Rust Native", ok: true, checked: true },
+    { label: "Render GPU", value: hasWebGL2 ? `WebGL 2 · ${Math.round((window.devicePixelRatio || 1) * 100)}% DPI` : "2D Fallback", ok: hasWebGL2, checked: true },
+    { label: "Audio matrix", value: opts.micMuted ? "Mic Muted" : "Mic Live", ok: !opts.micMuted, checked: true },
+    { label: "Echo canceller", value: aecOn ? "WASAPI AEC Active" : "Standard AEC", ok: true, checked: true },
+    { label: "Keychain vault", value: `${keyCount}/3 Keys Encrypted`, ok: keyCount > 0, checked: true },
+    { label: "Active neural core", value: activeHasKey ? activeTheme.name : `${activeTheme.name} (No Key)`, ok: activeHasKey, checked: true },
+    { label: "Optics & control", value: opts.visionActive ? "Vision LIVE" : "Privacy Lock OFF", ok: true, checked: true },
+    { label: "Module bus", value: `${enabledBuiltins} Tools · ${mcpToolCount} MCP`, ok: true, checked: true },
+    { label: "Memory store", value: `${memoryCount} Saved ${memoryCount === 1 ? "Fact" : "Facts"}`, ok: true, checked: true },
   ];
 
   const warnings: string[] = [];
   if (!activeHasKey) warnings.push(`no API key for ${activeTheme.name}`);
   if (opts.micMuted) warnings.push("microphone is muted");
 
+  const passedCount = items.filter((i) => i.ok).length;
   const allNominal = warnings.length === 0;
   const spokenSummary = allNominal
     ? "System check complete. All systems nominal."
@@ -387,21 +370,25 @@ export async function collectSystemDiagnostics(opts: {
 
   return {
     items,
+    passedCount,
+    totalCount: items.length,
+    completed: true,
     allNominal,
     spokenSummary,
     timestamp: Date.now(),
   };
 }
 
-/** Runs the full choreographed System Check timeline (visuals + audio + real diagnostics) */
+/** Runs the full choreographed System Check timeline (visuals + audio + live ticking Kalmex checklist) */
 export async function runSystemCheckSequence(params: {
   themeIndex: number;
   micMuted: boolean;
   visionActive: boolean;
   onVisual: (v: SystemCheckVisualState) => void;
   onPhaseText: (text: string) => void;
+  onProgress?: (report: SystemCheckReport) => void;
 }): Promise<SystemCheckReport> {
-  const { onVisual, onPhaseText } = params;
+  const { onVisual, onPhaseText, onProgress } = params;
   const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
   // Kick off real diagnostics in parallel while the visual sequence plays
@@ -411,49 +398,75 @@ export async function runSystemCheckSequence(params: {
     visionActive: params.visionActive,
   });
 
+  // Emit initial "Starting checks..." live checklist
+  onProgress?.({
+    items: [],
+    passedCount: 0,
+    totalCount: 10,
+    completed: false,
+    allNominal: true,
+    spokenSummary: "",
+    timestamp: Date.now(),
+  });
+
   // 1) Announce start
-  onPhaseText("RUNNING SYSTEM CHECK...");
+  onPhaseText("SYSTEM CHECK // STARTING");
   void speakSystemPhrase("Running system check.");
-  await sleep(620);
+  await sleep(600);
 
   // 2) 3x Stepped Compaction Pulses with ascending harmonic chimes
-  onPhaseText("DIAGNOSTICS // CALIBRATING CORE 1/3");
+  onPhaseText("SYSTEM CHECK // CALIBRATING 1/3");
   onVisual({ compact: 0.28, swarm: 0, flash: 0 });
   playCompactChime(1);
-  await sleep(520);
+  await sleep(500);
 
-  onPhaseText("DIAGNOSTICS // CALIBRATING CORE 2/3");
+  onPhaseText("SYSTEM CHECK // CALIBRATING 2/3");
   onVisual({ compact: 0.49, swarm: 0, flash: 0 });
   playCompactChime(2);
-  await sleep(520);
+  await sleep(500);
 
-  onPhaseText("DIAGNOSTICS // CALIBRATING CORE 3/3");
+  onPhaseText("SYSTEM CHECK // CALIBRATING 3/3");
   onVisual({ compact: 0.68, swarm: 0, flash: 0 });
   playCompactChime(3);
-  await sleep(580);
+  await sleep(540);
 
   // 3) Rapid Expansion back to full size with plasma whoosh
-  onPhaseText("DIAGNOSTICS // EXPANDING MATRIX");
+  onPhaseText("SYSTEM CHECK // EXPANDING MATRIX");
   onVisual({ compact: 0, swarm: 0, flash: 1.0 });
   playExpandWhoosh();
-  await sleep(420);
+  await sleep(380);
 
-  // 4) High-speed Digital Bee Swarm (~2.15s) with stereo zooming buzz
-  onPhaseText("DIAGNOSTICS // SWARM TELEMETRY SCAN");
+  // 4) High-speed Digital Bee Swarm (~2.2s) while sequentially ticking off all 10 live checks!
+  onPhaseText("SYSTEM CHECK // VERIFYING SUBSYSTEMS");
   onVisual({ compact: 0, swarm: 1.0, flash: 0 });
   const stopSwarm = startDigitalBeeSwarm();
-  await sleep(2150);
+
+  const finalReport = await diagPromise;
+  const stepDelay = Math.max(150, Math.floor(2150 / Math.max(1, finalReport.items.length)));
+  for (let i = 1; i <= finalReport.items.length; i++) {
+    const slice = finalReport.items.slice(0, i);
+    onProgress?.({
+      items: slice,
+      passedCount: slice.filter((x) => x.ok).length,
+      totalCount: finalReport.totalCount,
+      completed: false,
+      allNominal: finalReport.allNominal,
+      spokenSummary: "",
+      timestamp: Date.now(),
+    });
+    await sleep(stepDelay);
+  }
 
   // 5) Sudden Precision Dead-Stop + Lock Chime
   stopSwarm();
   onVisual({ compact: 0, swarm: 0, flash: 0.45 });
   playLockCompleteChime();
 
-  const report = await diagPromise;
-  onPhaseText(report.allNominal ? "SYSTEM CHECK COMPLETE // NOMINAL" : "SYSTEM CHECK COMPLETE");
-  void speakSystemPhrase(report.spokenSummary);
+  onProgress?.(finalReport);
+  onPhaseText(finalReport.allNominal ? "SYSTEM CLEAR" : "SYSTEM CHECK COMPLETE");
+  void speakSystemPhrase(finalReport.spokenSummary);
   await sleep(260);
   onVisual({ compact: 0, swarm: 0, flash: 0 });
 
-  return report;
+  return finalReport;
 }
