@@ -12,6 +12,10 @@ export function getCachedSecret(name: string): string {
   return (localStorage.getItem(name) || "").trim();
 }
 
+export function setCachedSecret(name: string, value: string): void {
+  cache.set(name, value.trim());
+}
+
 export async function loadSecret(name: string): Promise<string> {
   try {
     const stored = (await invoke<string>("secret_get", { name })).trim();

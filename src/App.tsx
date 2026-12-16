@@ -10,7 +10,7 @@ import type { GeminiLiveEngine, UploadAttachment } from "./geminiLive";
 import type { OpenAILiveEngine } from "./openaiLive";
 import type { ClaudeVoiceEngine } from "./claudeVoice";
 import { THEMES, migrateAegisStorage } from "./themes";
-import { getCachedSecret, hydrateSecrets } from "./secrets";
+import { getCachedSecret, hydrateSecrets, setCachedSecret } from "./secrets";
 import type { OrbLiveRefs, OrbStyleId } from "./DustOrb";
 import { runSystemCheckSequence } from "./systemCheck";
 import type { SystemCheckReport } from "./systemCheck";
@@ -281,6 +281,11 @@ function OrbApp() {
     const stopOverview = serveOverview();
     const uKeys = listen<any>("keys-updated", (e) => {
       const payload = e.payload;
+      if (payload && typeof payload === "object") {
+        if (typeof payload.gemini === "string") setCachedSecret("key_gemini", payload.gemini);
+        if (typeof payload.claude === "string") setCachedSecret("key_claude", payload.claude);
+        if (typeof payload.chatgpt === "string") setCachedSecret("key_chatgpt", payload.chatgpt);
+      }
       const engine = liveEngineRef.current;
       if (!engine) return;
       if (typeof payload === "string") {
