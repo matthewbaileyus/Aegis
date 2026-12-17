@@ -4,7 +4,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { MemoryView, SessionOverview, TranscriptView } from "./Overview";
-import type { OrbStyleId } from "./DustOrb";
 import type { McpToolInfo, UploadAttachment } from "./geminiLive";
 import { getCachedSecret, hydrateSecrets, saveSecret } from "./secrets";
 import { isSystemAecEnabled, setSystemAecEnabled } from "./aecMic";
@@ -176,10 +175,6 @@ export function PanelView({ panel, origin = "left" }: { panel: string; origin?: 
   const [dragOver, setDragOver] = useState(false);
   const [uploadNote, setUploadNote] = useState("");
   const [tab, setTab] = useState<"overview" | "transcript" | "memory" | "settings">("overview");
-  const [orbStyle, setOrbStyle] = useState<OrbStyleId>(() => {
-    const s = localStorage.getItem("aegis_orb_style");
-    return s === "kalmex" || s === "gyro" ? s : "nebula";
-  });
   const [nowClock, setNowClock] = useState(() => new Date());
   useEffect(() => {
     const t = window.setInterval(() => setNowClock(new Date()), 10000);
@@ -922,34 +917,6 @@ export function PanelView({ panel, origin = "left" }: { panel: string; origin?: 
                     }} />
                   </button>
                 ))}
-
-                <div className="hud-card" style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div className="hud-section-title">Orb Visual Style</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-                    {([
-                      { id: "nebula", label: "4D Liquid", desc: "Plasma Sphere" },
-                      { id: "kalmex", label: "Kalmex Ring", desc: "Halo Nebula" },
-                      { id: "gyro", label: "Mira Gyro", desc: "Orbital Rings" },
-                    ] as const).map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        className={`hud-theme-card${orbStyle === st.id ? " selected" : ""}`}
-                        style={{ padding: "8px 9px", flexDirection: "column", alignItems: "flex-start", gap: 2 }}
-                        onClick={async () => {
-                          setOrbStyle(st.id);
-                          localStorage.setItem("aegis_orb_style", st.id);
-                          await emit("orb-style-changed", st.id);
-                          setSavedMsg(`Orb style: ${st.label}`);
-                          setTimeout(() => setSavedMsg(""), 2000);
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, fontSize: 11 }}>{st.label}</div>
-                        <div style={{ fontSize: 9.5, color: "rgba(164, 196, 228, 0.72)" }}>{st.desc}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
                 <div className="hud-card" style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 8 }}>
                   <div className="hud-section-title">

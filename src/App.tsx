@@ -11,7 +11,7 @@ import type { OpenAILiveEngine } from "./openaiLive";
 import type { ClaudeVoiceEngine } from "./claudeVoice";
 import { THEMES, migrateAegisStorage } from "./themes";
 import { getCachedSecret, hydrateSecrets, setCachedSecret } from "./secrets";
-import type { OrbLiveRefs, OrbStyleId } from "./DustOrb";
+import type { OrbLiveRefs } from "./DustOrb";
 import { runSystemCheckSequence } from "./systemCheck";
 import type { SystemCheckReport } from "./systemCheck";
 import "./App.css";
@@ -128,10 +128,6 @@ export default function App() {
 
 function OrbApp() {
   const [themeIndex, setThemeIndex] = useState<number>(() => Number(localStorage.getItem("aegis_theme") || "0"));
-  const [orbStyle, setOrbStyle] = useState<OrbStyleId>(() => {
-    const saved = localStorage.getItem("aegis_orb_style");
-    return saved === "kalmex" || saved === "gyro" ? saved : "nebula";
-  });
   const [micMuted, setMicMuted] = useState(false);
   const [visionActive, setVisionActive] = useState<boolean>(() => {
     localStorage.setItem("aegis_vision", "0");
@@ -156,7 +152,6 @@ function OrbApp() {
 
   const stateRef = useRef<OrbLiveRefs>({
     themeIndex: Number(localStorage.getItem("aegis_theme") || "0"),
-    orbStyle: (localStorage.getItem("aegis_orb_style") as OrbStyleId) || "nebula",
     micMuted: false,
     orbState: "listening",
     hovering: false,
@@ -172,12 +167,11 @@ function OrbApp() {
 
   useEffect(() => {
     stateRef.current.themeIndex = themeIndex;
-    stateRef.current.orbStyle = orbStyle;
     stateRef.current.micMuted = micMuted;
     stateRef.current.orbState = orbState;
     stateRef.current.ghostMode = ghostMode;
     visionActiveRef.current = visionActive;
-  }, [themeIndex, orbStyle, micMuted, orbState, ghostMode, visionActive]);
+  }, [themeIndex, micMuted, orbState, ghostMode, visionActive]);
 
   const triggerSystemCheck = async () => {
     if (sysCheckRunningRef.current) return;
@@ -326,12 +320,6 @@ function OrbApp() {
       setTimeout(() => setStatusNote(""), 2400);
       void liveEngineRef.current?.sendUploadedFiles(attachments, note);
     });
-    const uOrbStyle = listen<OrbStyleId>("orb-style-changed", (e) => {
-      const nextStyle = e.payload === "kalmex" || e.payload === "gyro" ? e.payload : "nebula";
-      setOrbStyle(nextStyle);
-      localStorage.setItem("aegis_orb_style", nextStyle);
-      stateRef.current.pulseTrigger += 1;
-    });
     const uSysCheck = listen("run-system-check", () => { void triggerSystemCheck(); });
     return () => {
       uKeys.then((u) => u());
@@ -346,7 +334,6 @@ function OrbApp() {
       uTrayDash.then((u) => u());
       uTheme.then((u) => u());
       uFiles.then((u) => u());
-      uOrbStyle.then((u) => u());
       uSysCheck.then((u) => u());
       stopOverview();
     };
@@ -554,9 +541,9 @@ function OrbApp() {
         style={{
           position: "absolute",
           left: "50%",
-          top: 220,
-          width: 290,
-          height: 290,
+          top: 176,
+          width: 232,
+          height: 232,
           transform: "translate(-50%, -50%)",
           borderRadius: "50%",
           cursor: "grab",
