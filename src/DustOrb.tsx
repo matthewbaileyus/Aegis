@@ -13,9 +13,6 @@ export interface OrbLiveRefs {
   pointerX: number; // normalized -1..1 relative to orb center
   pointerY: number; // normalized -1..1 relative to orb center
   pulseTrigger: number; // increment to fire a radial pulse
-  checkCompact?: number; // 0..0.68 system check compaction target
-  checkSwarm?: number;   // 0..1 system check high-energy storm/swarm target
-  checkFlash?: number;   // 0..1 system check rapid expansion flash
 }
 
 interface CloudPalette {
@@ -113,10 +110,6 @@ uniform float uThink;
 uniform float uSpeak;
 uniform float uMuted;
 uniform float uPulse;
-uniform float uCompact;
-uniform float uSwarm;
-uniform float uSwarmTime;
-uniform float uFlash;
 uniform vec2 uPointer;
 uniform vec3 uDeep;
 uniform vec3 uMid;
@@ -161,17 +154,16 @@ float fbm(vec3 p) {
 }
 
 void main() {
-  // Smooth organic breathing radius + 3x system check compaction & expansion flash
+  // Smooth organic breathing radius
   float breath = sin(uTime * 1.05) * 0.011;
-  float speakScale = uSpeak * (0.028 + uVoice * 0.062) + uListen * (0.014 + uVoice * 0.034) + uPulse * 0.036 + uFlash * 0.11;
-  float baseRadius = 0.72 + breath + speakScale;
-  float radius = max(0.20, baseRadius * (1.0 - uCompact * 0.66));
+  float speakScale = uSpeak * (0.028 + uVoice * 0.062) + uListen * (0.014 + uVoice * 0.034) + uPulse * 0.036;
+  float radius = 0.72 + breath + speakScale;
 
   vec2 p = vUv / radius;
   float r = length(p);
 
   // Soft ambient outer atmospheric halo around the solid cloud sphere
-  float halo = exp(-max(0.0, r - 0.92) * 3.8) * (0.28 + uSpeak * 0.16 + uListen * 0.12 + uVoice * 0.16 + uCompact * 0.28 + uFlash * 0.45);
+  float halo = exp(-max(0.0, r - 0.92) * 3.8) * (0.28 + uSpeak * 0.16 + uListen * 0.12 + uVoice * 0.16);
   vec3 haloCol = mix(uMid, uAccent, 0.45);
 
   if (r > 1.38) {
@@ -184,25 +176,24 @@ void main() {
   float z = sqrt(max(0.0, 1.0 - min(1.0, r * r)));
   vec3 N = normalize(vec3(p, z));
 
-  // Rotate 3D sphere coordinates smoothly + subtle pointer parallax + thinking/swarm swirl
-  float swirl = uThink * (1.1 - r * 0.55) * sin(uTime * 0.85) + uSwarm * (2.6 - r * 1.4) * sin(uSwarmTime * 3.2);
+  // Rotate 3D sphere coordinates smoothly + subtle pointer parallax + thinking swirl
+  float swirl = uThink * (1.1 - r * 0.55) * sin(uTime * 0.85);
   float ang = uRot + swirl + uPointer.x * 0.22;
   float c = cos(ang), s = sin(ang);
   vec3 sp = vec3(N.x * c - N.z * s, N.y + uPointer.y * 0.14, N.x * s + N.z * c);
 
   // Two-stage domain-warped FBM for billowy, silky sky clouds inside the solid sphere
-  float flowT = uTime + uSwarmTime * 2.2 * uSwarm;
-  vec3 drift1 = vec3(flowT * 0.16, -flowT * 0.11, flowT * 0.09);
-  vec3 drift2 = vec3(-flowT * 0.12, flowT * 0.15, -flowT * 0.08);
+  vec3 drift1 = vec3(uTime * 0.16, -uTime * 0.11, uTime * 0.09);
+  vec3 drift2 = vec3(-uTime * 0.12, uTime * 0.15, -uTime * 0.08);
   vec3 q = vec3(
     fbm(sp * 1.85 + drift1),
     fbm(sp * 1.85 + vec3(5.2, 1.3, 2.8) + drift2),
     fbm(sp * 1.85 + vec3(2.1, 7.4, 4.1) - drift1 * 0.7)
   );
 
-  float warpAmt = 1.45 + uSpeak * (0.35 + uVoice * 0.45) + uThink * 0.38 + uSwarm * 1.25;
-  float cloud = fbm(sp * (2.15 + uSwarm * 1.4) + q * warpAmt + drift2 * 0.8);
-  float cloudDetail = fbm(sp * (3.8 + uSwarm * 2.5) - q * 1.2 + drift1 * 1.1);
+  float warpAmt = 1.45 + uSpeak * (0.35 + uVoice * 0.45) + uThink * 0.38;
+  float cloud = fbm(sp * 2.15 + q * warpAmt + drift2 * 0.8);
+  float cloudDetail = fbm(sp * 3.8 - q * 1.2 + drift1 * 1.1);
 
   // Shape cloud density into rich billowy puffs (soft shadows + sunlit white crests)
   float billow = smoothstep(0.24, 0.84, cloud * 0.78 + cloudDetail * 0.28);
@@ -210,14 +201,8 @@ void main() {
 
   // Layer colors: deep sky -> mid azure -> accent violet/gold/mint -> bright sunlit white cloud peaks
   vec3 col = mix(uDeep, uMid, smoothstep(0.12, 0.72, billow + N.y * 0.18));
-  col = mix(col, uAccent, wisp * (0.48 + uSpeak * 0.22 + uThink * 0.18 + uSwarm * 0.32));
-  col = mix(col, uBright, smoothstep(0.54, 0.92, billow + uVoice * 0.16 + uListen * 0.08 + uCompact * 0.25 + uFlash * 0.35) * 0.90);
-
-  // Electric high-frequency cloud sparkles during System Check digital bee swarm
-  if (uSwarm > 0.01) {
-    float spark = pow(max(0.0, cloudDetail), 4.0) * uSwarm * 1.6;
-    col += uBright * spark;
-  }
+  col = mix(col, uAccent, wisp * (0.48 + uSpeak * 0.22 + uThink * 0.18));
+  col = mix(col, uBright, smoothstep(0.54, 0.92, billow + uVoice * 0.16 + uListen * 0.08) * 0.90);
 
   // Soft 3D spherical daylight shading + luminous translucent Fresnel rim
   vec3 lightDir = normalize(vec3(-0.42, 0.58, 0.70));
@@ -225,7 +210,7 @@ void main() {
   float fresnel = pow(1.0 - max(0.0, N.z), 2.5);
 
   col *= (0.78 + 0.34 * ndl);
-  col += mix(uMid, uBright, 0.65) * fresnel * (0.42 + uListen * 0.28 + uSpeak * 0.24 + uVoice * 0.22 + uCompact * 0.45 + uFlash * 0.55);
+  col += mix(uMid, uBright, 0.65) * fresnel * (0.42 + uListen * 0.28 + uSpeak * 0.24 + uVoice * 0.22);
 
   // Subtle top-left glossy sky-marble specular sheen
   float spec = pow(max(0.0, dot(N, normalize(vec3(-0.35, 0.48, 0.82)))), 14.0);
@@ -261,7 +246,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const SIZE = 300;
+    const SIZE = 224;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(SIZE * dpr);
     canvas.height = Math.round(SIZE * dpr);
@@ -282,7 +267,7 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
         const pal = PALETTES[st.themeIndex] || PALETTES[0];
         t += dt;
         const cx = SIZE / 2, cy = SIZE / 2;
-        const baseR = 104 * (1 - (st.checkCompact || 0) * 0.65) + Math.sin(t * 1.4) * 2.5 + st.audioLevel * 8;
+        const baseR = 78 + Math.sin(t * 1.4) * 2.0 + st.audioLevel * 6;
 
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -330,10 +315,6 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       speak: gl.getUniformLocation(prog, "uSpeak"),
       muted: gl.getUniformLocation(prog, "uMuted"),
       pulse: gl.getUniformLocation(prog, "uPulse"),
-      compact: gl.getUniformLocation(prog, "uCompact"),
-      swarm: gl.getUniformLocation(prog, "uSwarm"),
-      swarmTime: gl.getUniformLocation(prog, "uSwarmTime"),
-      flash: gl.getUniformLocation(prog, "uFlash"),
       pointer: gl.getUniformLocation(prog, "uPointer"),
       deep: gl.getUniformLocation(prog, "uDeep"),
       mid: gl.getUniformLocation(prog, "uMid"),
@@ -352,16 +333,12 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
     let curThink = 0;
     let curSpeak = 0;
     let curMuted = 0;
-    let curCompact = 0;
-    let curSwarm = 0;
-    let curFlash = 0;
     let curPtrX = 0;
     let curPtrY = 0;
     let pulseVal = 0;
     let lastPulseTrigger = liveRef.current.pulseTrigger;
     let simTime = 0;
     let rot = 0;
-    let swarmTime = 0;
     let lastNow = performance.now();
     let frameParity = 0;
     let rafId = 0;
@@ -410,19 +387,6 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       curPtrX += ((st.hovering ? st.pointerX : 0) - curPtrX) * ptrSmooth;
       curPtrY += ((st.hovering ? st.pointerY : 0) - curPtrY) * ptrSmooth;
 
-      // System check choreography smoothing
-      const targetCompact = st.checkCompact || 0;
-      const compactRate = targetCompact > curCompact ? 9.5 : 16.0;
-      curCompact += (targetCompact - curCompact) * (1 - Math.exp(-dt * compactRate));
-
-      const targetSwarm = st.checkSwarm || 0;
-      const swarmRate = targetSwarm > curSwarm ? 7.5 : 28.0;
-      curSwarm += (targetSwarm - curSwarm) * (1 - Math.exp(-dt * swarmRate));
-
-      const targetFlash = st.checkFlash || 0;
-      if (targetFlash > curFlash) curFlash = targetFlash;
-      else curFlash = Math.max(0, curFlash - dt * 2.4);
-
       const pal = PALETTES[st.themeIndex] || PALETTES[0];
       const mutedMix = curMuted * 0.55;
       const targetDeep: [number, number, number] = [
@@ -443,9 +407,6 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
 
       simTime += dt * (0.68 + curListen * 0.22 + curThink * 0.72 + curSpeak * 0.56 + curVoice * 0.40);
       rot += dt * (0.14 + curThink * 0.42 + curSpeak * 0.18 + curVoice * 0.10);
-      if (curSwarm > 0.002) {
-        swarmTime += dt * (1.2 + curSwarm * 1.4);
-      }
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -459,10 +420,6 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       gl.uniform1f(u.speak, curSpeak);
       gl.uniform1f(u.muted, curMuted);
       gl.uniform1f(u.pulse, pulseVal);
-      gl.uniform1f(u.compact, curCompact);
-      gl.uniform1f(u.swarm, curSwarm);
-      gl.uniform1f(u.swarmTime, swarmTime);
-      gl.uniform1f(u.flash, curFlash);
       gl.uniform2f(u.pointer, curPtrX, curPtrY);
       gl.uniform3fv(u.deep, curDeep);
       gl.uniform3fv(u.mid, curMid);
@@ -484,8 +441,8 @@ export function DustOrb({ liveRef, onFrame }: DustOrbProps) {
       ref={canvasRef}
       style={{
         display: "block",
-        width: 300,
-        height: 300,
+        width: 224,
+        height: 224,
         pointerEvents: "none",
       }}
     />

@@ -289,7 +289,6 @@ export function PanelView({ panel, origin = "left" }: { panel: string; origin?: 
     chatgpt: getCachedSecret("key_chatgpt"),
   });
   const [autostart, setAutostart] = useState(false);
-  const [startupCheck, setStartupCheck] = useState<boolean>(() => localStorage.getItem("aegis_startup_check") === "1");
   const [systemAec, setSystemAec] = useState<boolean>(() => isSystemAecEnabled());
   const [autoPauseMedia, setAutoPauseMedia] = useState<boolean>(() => isAutoPauseMediaEnabled());
   const [updateInfo, setUpdateInfo] = useState<{
@@ -1052,24 +1051,6 @@ export function PanelView({ panel, origin = "left" }: { panel: string; origin?: 
                       setTimeout(() => setSavedMsg(""), 2200);
                     }}
                   >{autoPauseMedia ? "ON" : "OFF"}</button>
-                </div>
-                <div className={`hud-row${startupCheck ? " active-glow" : ""}`}>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: "#eef7ff" }}>Run System Check on Startup</div>
-                    <div className="hud-section-sub">Animated core diagnostic &amp; chime sequence on launch</div>
-                  </div>
-                  <button
-                    type="button"
-                    className="hud-switch"
-                    data-on={startupCheck ? "true" : "false"}
-                    onClick={() => {
-                      const next = !startupCheck;
-                      setStartupCheck(next);
-                      localStorage.setItem("aegis_startup_check", next ? "1" : "0");
-                      setSavedMsg(next ? "Startup System Check ON" : "Startup System Check OFF");
-                      setTimeout(() => setSavedMsg(""), 2200);
-                    }}
-                  >{startupCheck ? "ON" : "OFF"}</button>
                 </div>
                 <div className={`hud-row${autostart ? " active-glow" : ""}`}>
                   <span style={{ fontSize: 12, fontWeight: 600, color: "#eef7ff" }}>Launch Aegis on Startup</span>

@@ -13,8 +13,8 @@
                 "windows":  [
                                 {
                                     "title":  "Aegis",
-                                    "width":  332,
-                                    "height":  350,
+                                    "width":  250,
+                                    "height":  264,
                                     "transparent":  true,
                                     "decorations":  false,
                                     "alwaysOnTop":  true,

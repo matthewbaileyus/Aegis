@@ -12,8 +12,6 @@ import type { ClaudeVoiceEngine } from "./claudeVoice";
 import { THEMES, migrateAegisStorage } from "./themes";
 import { getCachedSecret, hydrateSecrets, setCachedSecret } from "./secrets";
 import type { OrbLiveRefs } from "./DustOrb";
-import { runSystemCheckSequence } from "./systemCheck";
-import type { SystemCheckReport } from "./systemCheck";
 import "./App.css";
 
 const LazyPanelView = lazy(() => import("./PanelView").then((m) => ({ default: m.PanelView })));
@@ -30,7 +28,6 @@ const HUD_ACTIONS = [
   { id: "upload", label: "Uplink", path: "M12 16V4 M7 9l5-5 5 5 M4 20h16" },
   { id: "plugins", label: "Modules", path: "M12 22v-5 M9 8V2 M15 8V2 M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" },
   { id: "dashboard", label: "HUD", path: "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z" },
-  { id: "syscheck", label: "Check", path: "M22 12h-4l-3 9L9 3l-3 9H2" },
 ];
 
 const MIC_OFF_PATH = "M2 2l20 20 M9 9v3a3 3 0 0 0 5.12 2.12 M15 9.34V5a3 3 0 0 0-5.94-.6 M17 16.95A7 7 0 0 1 5 12v-2 M19 10v2a7 7 0 0 1-.11 1.23 M12 19v3";
@@ -138,14 +135,10 @@ function OrbApp() {
   const [visorOpen, setVisorOpen] = useState(false);
   const [visorPinned, setVisorPinned] = useState(false);
   const [statusNote, setStatusNote] = useState<string>("");
-  const [diagReport, setDiagReport] = useState<SystemCheckReport | null>(null);
   const [ghostMode, setGhostMode] = useState<boolean>(false);
   const [hotkey, setHotkey] = useState<string>(() => localStorage.getItem("aegis_hotkey") || "CommandOrControl+Shift+G");
 
   const hideTimerRef = useRef<number | null>(null);
-  const diagTimerRef = useRef<number | null>(null);
-  const sysCheckRunningRef = useRef<boolean>(false);
-  const visionActiveRef = useRef<boolean>(false);
   const savedSolidPosRef = useRef<{ x: number; y: number } | null>(null);
   const ghostModeRef = useRef<boolean>(false);
   const liveEngineRef = useRef<ActiveEngine | null>(null);
@@ -160,9 +153,6 @@ function OrbApp() {
     pointerX: 0,
     pointerY: 0,
     pulseTrigger: 0,
-    checkCompact: 0,
-    checkSwarm: 0,
-    checkFlash: 0,
   });
 
   useEffect(() => {
@@ -170,44 +160,7 @@ function OrbApp() {
     stateRef.current.micMuted = micMuted;
     stateRef.current.orbState = orbState;
     stateRef.current.ghostMode = ghostMode;
-    visionActiveRef.current = visionActive;
-  }, [themeIndex, micMuted, orbState, ghostMode, visionActive]);
-
-  const triggerSystemCheck = async () => {
-    if (sysCheckRunningRef.current) return;
-    sysCheckRunningRef.current = true;
-    setDiagReport(null);
-    setVisorOpen(false);
-    setVisorPinned(false);
-    if (diagTimerRef.current !== null) {
-      window.clearTimeout(diagTimerRef.current);
-      diagTimerRef.current = null;
-    }
-    try {
-      const report = await runSystemCheckSequence({
-        themeIndex: stateRef.current.themeIndex,
-        micMuted: stateRef.current.micMuted,
-        visionActive: visionActiveRef.current,
-        onVisual: (v) => {
-          stateRef.current.checkCompact = v.compact;
-          stateRef.current.checkSwarm = v.swarm;
-          stateRef.current.checkFlash = v.flash;
-        },
-        onPhaseText: (text) => setStatusNote(text),
-        onProgress: (partial) => setDiagReport(partial),
-      });
-      setDiagReport(report);
-      diagTimerRef.current = window.setTimeout(() => {
-        setDiagReport(null);
-        setStatusNote((cur) => (cur.includes("SYSTEM") ? "" : cur));
-      }, 8500);
-    } finally {
-      stateRef.current.checkCompact = 0;
-      stateRef.current.checkSwarm = 0;
-      stateRef.current.checkFlash = 0;
-      sysCheckRunningRef.current = false;
-    }
-  };
+  }, [themeIndex, micMuted, orbState, ghostMode]);
 
   const toggleGhostMode = async () => {
     const win = getCurrentWindow();
@@ -226,7 +179,7 @@ function OrbApp() {
         const monitor = await currentMonitor();
         const size = await win.outerSize();
         if (monitor) {
-          const snapX = monitor.position.x + monitor.size.width - size.width + 95;
+          const snapX = monitor.position.x + monitor.size.width - size.width + 72;
           const snapY = monitor.position.y + Math.round((monitor.size.height - size.height) / 2);
           await win.setPosition(new PhysicalPosition(snapX, snapY));
         }
@@ -307,7 +260,7 @@ function OrbApp() {
     const uMcp = listen("mcp-updated", () => { void liveEngineRef.current?.refreshMcpTools(true); });
     const uAec = listen("aec-changed", () => { void liveEngineRef.current?.reloadAudioInput(); });
     const uTrayGhost = listen("tray-toggle-ghost", () => { void toggleGhostMode(); });
-    const uTrayDash = listen("tray-open-dashboard", () => { void openPanelWindow("dashboard", "Aegis Command HUD", 646, 460); });
+    const uTrayDash = listen("tray-open-dashboard", () => { void openPanelWindow("dashboard", "Aegis Command HUD", 485, 345); });
     const uTheme = listen<number>("theme-changed", (e) => {
       setThemeIndex(e.payload);
       localStorage.setItem("aegis_theme", String(e.payload));
@@ -320,7 +273,6 @@ function OrbApp() {
       setTimeout(() => setStatusNote(""), 2400);
       void liveEngineRef.current?.sendUploadedFiles(attachments, note);
     });
-    const uSysCheck = listen("run-system-check", () => { void triggerSystemCheck(); });
     return () => {
       uKeys.then((u) => u());
       uVoice.then((u) => u());
@@ -334,16 +286,8 @@ function OrbApp() {
       uTrayDash.then((u) => u());
       uTheme.then((u) => u());
       uFiles.then((u) => u());
-      uSysCheck.then((u) => u());
       stopOverview();
     };
-  }, []);
-
-  // Optional animated System Check on launch if enabled in Settings
-  useEffect(() => {
-    if (localStorage.getItem("aegis_startup_check") !== "1") return;
-    const t = window.setTimeout(() => { void triggerSystemCheck(); }, 1100);
-    return () => window.clearTimeout(t);
   }, []);
 
   // Silent background check for newer GitHub releases 8s after launch
@@ -471,16 +415,12 @@ function OrbApp() {
       setTimeout(() => setStatusNote(""), 1800);
       return;
     }
-    if (id === "syscheck") {
-      void triggerSystemCheck();
-      return;
-    }
     if (id === "dashboard") {
-      await openPanelWindow("dashboard", "Aegis Command HUD", 646, 460);
+      await openPanelWindow("dashboard", "Aegis Command HUD", 485, 345);
     } else if (id === "plugins") {
-      await openPanelWindow("plugins", "Aegis Module Matrix", 340, 460);
+      await openPanelWindow("plugins", "Aegis Module Matrix", 256, 345);
     } else if (id === "upload") {
-      await openPanelWindow("upload", "Aegis Data Uplink", 306, 340);
+      await openPanelWindow("upload", "Aegis Data Uplink", 230, 255);
     }
   };
 
@@ -541,9 +481,9 @@ function OrbApp() {
         style={{
           position: "absolute",
           left: "50%",
-          top: 150,
-          width: 200,
-          height: 200,
+          top: 112,
+          width: 150,
+          height: 150,
           transform: "translate(-50%, -50%)",
           borderRadius: "50%",
           cursor: "grab",
@@ -552,7 +492,7 @@ function OrbApp() {
       />
 
       {/* Iron Man Translucent Glass HUD Visor Bar (projects out of the orb on hover/click, fades away when idle) */}
-      {!ghostMode && !diagReport && (
+      {!ghostMode && (
         <div
           className={`visor-dock${visorOpen || visorPinned ? " open" : ""}`}
           style={{
@@ -582,64 +522,13 @@ function OrbApp() {
                   void handleHudAction(act.id);
                 }}
               >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                   <path d={iconPath} />
                 </svg>
                 <span>{label}</span>
               </button>
             );
           })}
-        </div>
-      )}
-
-      {!ghostMode && diagReport && (
-        <div
-          className="diag-glass-card"
-          style={{
-            "--dock-accent": theme.accent,
-            "--dock-rgb": theme.rgb,
-          } as CSSProperties}
-        >
-          <div className="diag-head">
-            <strong>SYSTEM CHECK</strong>
-            <span className="diag-counter">
-              {diagReport.items.length === 0
-                ? "Starting checks..."
-                : `${diagReport.passedCount} of ${diagReport.totalCount} passed`}
-            </span>
-            <button
-              type="button"
-              className="diag-close"
-              onClick={() => {
-                setDiagReport(null);
-                setStatusNote("");
-              }}
-              aria-label="Dismiss diagnostics"
-            >×</button>
-          </div>
-          <div className="diag-progress">
-            <div
-              className="diag-progress-fill"
-              style={{ width: `${Math.round((diagReport.items.length / Math.max(1, diagReport.totalCount)) * 100)}%` }}
-            />
-          </div>
-          <div className="diag-list">
-            {diagReport.items.map((item) => (
-              <div key={item.label} className="diag-item">
-                <div className="diag-item-left">
-                  <span className={`diag-check${item.ok ? "" : " warn"}`}>{item.ok ? "✓" : "!"}</span>
-                  <span className="diag-name">{item.label}</span>
-                  <span className="diag-detail" title={item.value}>· {item.value}</span>
-                </div>
-                <span className={`diag-pill${item.ok ? "" : " warn"}`}>{item.ok ? "Passed" : "Check"}</span>
-              </div>
-            ))}
-          </div>
-          {diagReport.completed && (
-            <div className={`diag-clear-banner${diagReport.allNominal ? "" : " warn"}`}>
-              {diagReport.allNominal ? "SYSTEM CLEAR" : "CHECK COMPLETE · ATTENTION"}
-            </div>
-          )}
         </div>
       )}
 
