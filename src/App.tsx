@@ -307,7 +307,7 @@ function OrbApp() {
     const uMcp = listen("mcp-updated", () => { void liveEngineRef.current?.refreshMcpTools(true); });
     const uAec = listen("aec-changed", () => { void liveEngineRef.current?.reloadAudioInput(); });
     const uTrayGhost = listen("tray-toggle-ghost", () => { void toggleGhostMode(); });
-    const uTrayDash = listen("tray-open-dashboard", () => { void openPanelWindow("dashboard", "Aegis Command HUD", 760, 540); });
+    const uTrayDash = listen("tray-open-dashboard", () => { void openPanelWindow("dashboard", "Aegis Command HUD", 646, 460); });
     const uTheme = listen<number>("theme-changed", (e) => {
       setThemeIndex(e.payload);
       localStorage.setItem("aegis_theme", String(e.payload));
@@ -476,11 +476,11 @@ function OrbApp() {
       return;
     }
     if (id === "dashboard") {
-      await openPanelWindow("dashboard", "Aegis Command HUD", 760, 540);
+      await openPanelWindow("dashboard", "Aegis Command HUD", 646, 460);
     } else if (id === "plugins") {
-      await openPanelWindow("plugins", "Aegis Module Matrix", 400, 540);
+      await openPanelWindow("plugins", "Aegis Module Matrix", 340, 460);
     } else if (id === "upload") {
-      await openPanelWindow("upload", "Aegis Data Uplink", 360, 400);
+      await openPanelWindow("upload", "Aegis Data Uplink", 306, 340);
     }
   };
 
@@ -541,9 +541,9 @@ function OrbApp() {
         style={{
           position: "absolute",
           left: "50%",
-          top: 176,
-          width: 232,
-          height: 232,
+          top: 150,
+          width: 200,
+          height: 200,
           transform: "translate(-50%, -50%)",
           borderRadius: "50%",
           cursor: "grab",
