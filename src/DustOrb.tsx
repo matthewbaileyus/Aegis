@@ -162,11 +162,7 @@ void main() {
   vec2 p = vUv / radius;
   float r = length(p);
 
-  // Soft ambient outer atmospheric halo around the solid cloud sphere
-  float halo = exp(-max(0.0, r - 0.92) * 3.8) * (0.28 + uSpeak * 0.16 + uListen * 0.12 + uVoice * 0.16);
-  vec3 haloCol = mix(uMid, uAccent, 0.45);
-
-  if (r > 1.38) {
+  if (r > 1.02) {
     fragColor = vec4(0.0);
     return;
   }
@@ -219,10 +215,8 @@ void main() {
   // Dim slightly when muted so mute state is unmistakably legible
   col *= mix(1.0, 0.78, uMuted);
 
-  // Composite solid cloud sphere over soft outer ambient halo
-  vec3 outCol = mix(haloCol * halo, col, sphereAlpha);
-  float outAlpha = clamp(sphereAlpha + halo * (1.0 - sphereAlpha), 0.0, 1.0);
-  fragColor = vec4(outCol * outAlpha, outAlpha);
+  // Output only the crisp anti-aliased solid cloud sphere (100% transparent outside)
+  fragColor = vec4(col * sphereAlpha, sphereAlpha);
 }
 `;
 
